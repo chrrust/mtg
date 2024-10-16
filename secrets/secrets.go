@@ -3,9 +3,12 @@ package secrets
 import (
 	"encoding/json"
 	"errors"
-	"github.com/zalando/go-keyring"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/zalando/go-keyring"
 )
 
 const (
@@ -30,6 +33,16 @@ func getFilePath() (string, error) {
 }
 
 func Get(key string) (string, error) {
+
+	index, err := getIndex()
+	if err != nil {
+		return "", err
+	}
+
+	if slices.Contains(index, key) {
+		return "", fmt.Errorf("no credential set named %v exists", key)
+	}
+
 	return keyring.Get(service, key)
 }
 
@@ -45,7 +58,17 @@ func Remove(key string) error {
 		return err
 	}
 
-	delete(index, key)
+	if slices.Contains(index, key) {
+		return fmt.Errorf("no credential set named %v exists", key)
+	}
+
+	for i := 0; i < len(index); i++ {
+		if index[i] == key {
+			index = append(index[:i], index[i+1:]...)
+			break
+		}
+	}
+
 	return setIndex(index)
 }
 
@@ -61,7 +84,11 @@ func Add(key string, value string) error {
 		return err
 	}
 
-	index[key] = "stored" // You could store more metadata if necessary
+	if slices.Contains(index, key) {
+		return fmt.Errorf("a credential set named %v already exists", key)
+	}
+
+	index = append(index, key)
 	if err := setIndex(index); err != nil {
 		return err
 	}
@@ -71,19 +98,10 @@ func Add(key string, value string) error {
 
 func List() ([]string, error) {
 	index, err := getIndex()
-	if err != nil {
-		return nil, err
-	}
-
-	keys := make([]string, 0, len(index))
-	for key := range index {
-		keys = append(keys, key)
-	}
-
-	return keys, nil
+	return index, err
 }
 
-func setIndex(index map[string]string) error {
+func setIndex(index []string) error {
 	filePath, err := getFilePath()
 	if err != nil {
 		return err
@@ -97,7 +115,7 @@ func setIndex(index map[string]string) error {
 	return os.WriteFile(filePath, dat, os.ModePerm)
 }
 
-func getIndex() (map[string]string, error) {
+func getIndex() ([]string, error) {
 	filePath, err := getFilePath()
 	if err != nil {
 		return nil, err
@@ -106,12 +124,12 @@ func getIndex() (map[string]string, error) {
 	dat, err := os.ReadFile(filePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return make(map[string]string), nil
+			return make([]string, 0), nil
 		}
 		return nil, err
 	}
 
-	var index map[string]string
+	var index []string
 	if err = json.Unmarshal(dat, &index); err != nil {
 		return nil, err
 	}
