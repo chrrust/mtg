@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/zalando/go-keyring"
 )
@@ -32,18 +31,24 @@ func getFilePath() (string, error) {
 	return filepath.Join(appDir, fileName), nil
 }
 
-func Get(key string) (string, error) {
+func Get(key string) (string, string, error) {
 
 	index, err := getIndex()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	if slices.Contains(index, key) {
-		return "", fmt.Errorf("no credential set named %v exists", key)
+	val, ok := index[key]
+	if !ok {
+		return "", "", fmt.Errorf("no credential set named %v exists", key)
 	}
 
-	return keyring.Get(service, key)
+	secret, err := keyring.Get(service, key)
+	if err != nil {
+		return "", "", err
+	}
+
+	return val, secret, nil
 }
 
 func Remove(key string) error {
@@ -58,22 +63,17 @@ func Remove(key string) error {
 		return err
 	}
 
-	if slices.Contains(index, key) {
+	if !keyExists(index, key) {
 		return fmt.Errorf("no credential set named %v exists", key)
 	}
 
-	for i := 0; i < len(index); i++ {
-		if index[i] == key {
-			index = append(index[:i], index[i+1:]...)
-			break
-		}
-	}
+	delete(index, key)
 
 	return setIndex(index)
 }
 
-func Add(key string, value string) error {
-	err := keyring.Set(service, key, value)
+func Add(key string, clientId string, encodedJwk string) error {
+	err := keyring.Set(service, key, encodedJwk)
 
 	if err != nil {
 		return err
@@ -84,11 +84,11 @@ func Add(key string, value string) error {
 		return err
 	}
 
-	if slices.Contains(index, key) {
+	if keyExists(index, key) {
 		return fmt.Errorf("a credential set named %v already exists", key)
 	}
 
-	index = append(index, key)
+	index[key] = clientId
 	if err := setIndex(index); err != nil {
 		return err
 	}
@@ -96,12 +96,22 @@ func Add(key string, value string) error {
 	return nil
 }
 
-func List() ([]string, error) {
+func List() (map[string]string, error) {
 	index, err := getIndex()
-	return index, err
+	if err != nil {
+		return make(map[string]string), err
+	}
+
+	return index, nil
+
 }
 
-func setIndex(index []string) error {
+func keyExists(m map[string]string, k string) bool {
+	_, ok := m[k]
+	return ok
+}
+
+func setIndex(index map[string]string) error {
 	filePath, err := getFilePath()
 	if err != nil {
 		return err
@@ -115,7 +125,7 @@ func setIndex(index []string) error {
 	return os.WriteFile(filePath, dat, os.ModePerm)
 }
 
-func getIndex() ([]string, error) {
+func getIndex() (map[string]string, error) {
 	filePath, err := getFilePath()
 	if err != nil {
 		return nil, err
@@ -124,12 +134,12 @@ func getIndex() ([]string, error) {
 	dat, err := os.ReadFile(filePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return make([]string, 0), nil
+			return make(map[string]string), nil
 		}
 		return nil, err
 	}
 
-	var index []string
+	var index map[string]string
 	if err = json.Unmarshal(dat, &index); err != nil {
 		return nil, err
 	}

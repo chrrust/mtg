@@ -5,9 +5,11 @@ package cmd
 
 import (
 	"fmt"
-	"github.com/spf13/cobra"
 	"log"
 	"maskinporten-token-generator/secrets"
+
+	"github.com/chrusty/go-tableprinter"
+	"github.com/spf13/cobra"
 )
 
 // listCmd represents the list command
@@ -21,14 +23,25 @@ Cobra is a CLI library for Go that empowers applications.
 This application is a tool to generate the needed files
 to quickly create a Cobra application.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		secs, err := secrets.List()
+		credentialSets, err := secrets.List()
 		if err != nil {
 			log.Fatal(err)
 		}
 
-		for _, val := range secs {
-			fmt.Printf("Has secret with key %v", val)
+		tableView := make([]credentialRow, len(credentialSets))
+
+		i := 0
+		for k, v := range credentialSets {
+			tableView[i] = credentialRow{
+				Name:     k,
+				ClientId: v,
+			}
+			i++
 		}
+
+		tableprinter.SetSortedHeaders(false)
+		tableprinter.Print(tableView)
+		fmt.Printf("\n\n")
 	},
 }
 
@@ -44,4 +57,9 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// listCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+}
+
+type credentialRow struct {
+	Name     string
+	ClientId string
 }
