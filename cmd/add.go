@@ -4,10 +4,10 @@ Copyright © 2024 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"log"
 	"mtg/secrets"
 	"strings"
 
+	"github.com/charmbracelet/log"
 	"github.com/google/uuid"
 	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
@@ -28,10 +28,10 @@ var addCmd = &cobra.Command{
 
 		clientId, err := clientIdPrompt.Run()
 		if err != nil {
-			logError(err, "Prompt for client ID failed")
+			log.Fatal(err, "Prompt for client ID failed")
 		}
 
-		logDebug("Received client id: %v", clientId)
+		log.Debug("Received client id: %v", clientId)
 
 		encodedJwkPrompt := promptui.Prompt{
 			Label: "Base64 Encoded JWK",
@@ -40,10 +40,10 @@ var addCmd = &cobra.Command{
 
 		encodedJwk, err := encodedJwkPrompt.Run()
 		if err != nil {
-			logError(err, "Prompt for base64 encoded jwk failed")
+			log.Fatal(err, "Prompt for base64 encoded jwk failed")
 		}
 
-		logDebug("Received encoded jwk: %v", encodedJwk)
+		log.Debug("Received encoded jwk: %v", encodedJwk)
 
 		err = secrets.Add(name, strings.TrimSpace(clientId), strings.TrimSpace(encodedJwk))
 		if err != nil {
