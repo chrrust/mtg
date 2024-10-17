@@ -31,19 +31,14 @@ var addCmd = &cobra.Command{
 			log.Fatal(err, "Prompt for client ID failed")
 		}
 
-		log.Debug("Received client id: %v", clientId)
-
 		encodedJwkPrompt := promptui.Prompt{
 			Label: "Base64 Encoded JWK",
-			Mask:  '*',
 		}
 
 		encodedJwk, err := encodedJwkPrompt.Run()
 		if err != nil {
-			log.Fatal(err, "Prompt for base64 encoded jwk failed")
+			log.Fatal("Prompt for base64 encoded jwk failed", "err", err)
 		}
-
-		log.Debug("Received encoded jwk: %v", encodedJwk)
 
 		err = secrets.Add(name, strings.TrimSpace(clientId), strings.TrimSpace(encodedJwk))
 		if err != nil {

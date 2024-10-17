@@ -4,7 +4,7 @@ Copyright © 2024 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"log"
+	"github.com/charmbracelet/log"
 	"mtg/secrets"
 
 	"github.com/spf13/cobra"
@@ -24,7 +24,7 @@ to quickly create a Cobra application.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		err := secrets.Remove(args[0])
 		if err != nil {
-			log.Fatal(err)
+			log.Fatal("Failed to remove secret from secret store", "err", err)
 		}
 	},
 }

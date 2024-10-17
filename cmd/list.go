@@ -5,7 +5,7 @@ package cmd
 
 import (
 	"fmt"
-	"log"
+	"github.com/charmbracelet/log"
 	"mtg/secrets"
 
 	"github.com/chrusty/go-tableprinter"
@@ -25,7 +25,7 @@ to quickly create a Cobra application.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		credentialSets, err := secrets.List()
 		if err != nil {
-			log.Fatal(err)
+			log.Fatal("Failed to get all the secrets", "err", err)
 		}
 
 		tableView := make([]credentialRow, len(credentialSets))
