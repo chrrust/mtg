@@ -6,6 +6,7 @@ package cmd
 import (
 	"log"
 	"mtg/secrets"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/manifoldco/promptui"
@@ -44,7 +45,7 @@ var addCmd = &cobra.Command{
 
 		logDebug("Received encoded jwk: %v", encodedJwk)
 
-		err = secrets.Add(name, clientId, encodedJwk)
+		err = secrets.Add(name, strings.TrimSpace(clientId), strings.TrimSpace(encodedJwk))
 		if err != nil {
 			log.Fatal(err)
 		}
