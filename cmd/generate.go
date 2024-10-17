@@ -146,7 +146,7 @@ to quickly create a Cobra application.`,
 
 		var altinnEnv string
 		if exchangeAltinn != "prod" {
-			altinnEnv = exchangeAltinn
+			altinnEnv = fmt.Sprintf(".%v", exchangeAltinn)
 		}
 
 		aUrl := fmt.Sprintf("https://platform%v.altinn.no/authentication/api/v1/exchange/maskinporten", altinnEnv)
