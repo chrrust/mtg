@@ -21,7 +21,7 @@ func logDebug(format string, v ...interface{}) {
 
 func logError(err error, format string, v ...interface{}) {
 	fmt.Printf("[ERROR] "+format+"\n", v...)
-	fmt.Printf("[ERROR] %v", err)
+	fmt.Printf("[ERROR] %v\n", err)
 	os.Exit(1)
 }
 
