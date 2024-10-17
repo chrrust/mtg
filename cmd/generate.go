@@ -119,9 +119,10 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to read body from response from maskinporten")
 		}
 
+		logDebug(string(respBody))
+
 		var mpResponse map[string]interface{}
 		if err = json.Unmarshal(respBody, &mpResponse); err != nil {
-			logDebug(string(respBody))
 			logError(err, "Failed to parse maskinporten response as json")
 		}
 
@@ -131,7 +132,6 @@ to quickly create a Cobra application.`,
 
 		mpToken := mpResponse["access_token"]
 		if mpToken == nil || mpToken == "" {
-			logDebug(string(respBody))
 			logErrorMessage("Failed to get access_token property from maskinporten response body")
 		}
 
