@@ -128,7 +128,7 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to parse maskinporten response as json")
 		}
 
-		if resp.Status != "200" {
+		if resp.StatusCode != http.StatusOK {
 			logErrorMessage("Got status code %v when posting token to maskinporten", resp.Status)
 		}
 
@@ -164,7 +164,7 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to post token to maskinporten")
 		}
 
-		if resp.Status != "200" {
+		if resp.StatusCode != http.StatusOK {
 			logErrorMessage("Got status code %v when calling Altinn token exchange endpoint")
 		}
 
