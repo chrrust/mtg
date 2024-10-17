@@ -4,13 +4,11 @@ Copyright © 2024 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"bufio"
-	"fmt"
 	"log"
 	"mtg/secrets"
-	"os"
-	"strings"
 
+	"github.com/google/uuid"
+	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
 )
 
@@ -22,23 +20,27 @@ var addCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		reader := bufio.NewReader(os.Stdin)
-
-		fmt.Print("enter the client ID: ")
-
-		clientId, err := reader.ReadString('\n')
-		if err != nil {
-			log.Fatal(err)
+		clientIdPrompt := promptui.Prompt{
+			Label:    "Client ID",
+			Validate: validateUuid,
 		}
 
-		fmt.Print("enter the encoded JWK: ")
-
-		encodedJwk, err := reader.ReadString('\n')
+		clientId, err := clientIdPrompt.Run()
 		if err != nil {
-			log.Fatal(err)
+			logError(err, "Prompt for client ID failed")
 		}
 
-		err = secrets.Add(name, strings.TrimSpace(clientId), strings.TrimSpace(encodedJwk))
+		encodedJwkPrompt := promptui.Prompt{
+			Label: "Base64 Encoded JWK",
+			Mask:  '*',
+		}
+
+		encodedJwk, err := encodedJwkPrompt.Run()
+		if err != nil {
+			logError(err, "Prompt for base64 encoded jwk failed")
+		}
+
+		err = secrets.Add(name, clientId, encodedJwk)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -47,4 +49,9 @@ var addCmd = &cobra.Command{
 
 func init() {
 	credentialsCmd.AddCommand(addCmd)
+}
+
+func validateUuid(clientId string) error {
+	_, err := uuid.Parse(clientId)
+	return err
 }
