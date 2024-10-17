@@ -128,8 +128,8 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to parse maskinporten response as json")
 		}
 
-		if resp.Status != "200 OK" {
-			logErrorMessage("Got %v status when posting token to maskinporten", resp.Status)
+		if resp.Status != "200" {
+			logErrorMessage("Got status code %v when posting token to maskinporten", resp.Status)
 		}
 
 		mpToken := mpResponse["access_token"]
@@ -164,8 +164,8 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to post token to maskinporten")
 		}
 
-		if resp.Status != "200 OK" {
-			logErrorMessage("Got %v status when calling Altinn token exchange endpoint")
+		if resp.Status != "200" {
+			logErrorMessage("Got status code %v when calling Altinn token exchange endpoint")
 		}
 
 		defer resp.Body.Close()
