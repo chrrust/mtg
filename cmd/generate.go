@@ -64,7 +64,7 @@ to quickly create a Cobra application.`,
 			logError(err, "Failed to find credential set in secrets.")
 		}
 
-		jwkData, err := base64.RawStdEncoding.DecodeString(encodedJwk)
+		jwkData, err := base64.StdEncoding.DecodeString(encodedJwk)
 		if err != nil {
 			logError(err, "Failed to decode the jwk from secrets")
 		}
@@ -195,7 +195,7 @@ func init() {
 }
 
 func validateAltinnEnvironment(env string) {
-	if env != "tt02" && env != "prod" {
+	if env != "tt02" && env != "prod" && env != "" {
 		logErrorMessage("Environment %q was not recognized", env)
 	}
 }
