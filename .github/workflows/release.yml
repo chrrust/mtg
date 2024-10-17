@@ -1,0 +1,59 @@
+name: Build and Release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+        # Add other architectures if needed
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21' # Use the version you need
+
+      - name: Build binary
+        run: |
+          mkdir -p dist/${{ matrix.goos }}_${{ matrix.goarch }}
+          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -o dist/${{ matrix.goos }}_${{ matrix.goarch }}/my-cobra-app
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v3
+        with:
+          name: ${{ matrix.goos }}_${{ matrix.goarch }}_binary
+          path: dist/${{ matrix.goos }}_${{ matrix.goarch }}/my-cobra-app
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v3
+        with:
+          path: dist
+
+      - name: Create release assets
+        run: |
+          cd dist
+          for osarch in *; do
+            zip -r $osarch.zip $osarch
+          done
+
+      - name: Upload release assets
+        uses: actions/upload-release-asset@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          release_id: ${{ github.event.release.id }}
+          asset_path: dist/*.zip
+          asset_name: ${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          content_type: application/zip
