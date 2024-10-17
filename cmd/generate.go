@@ -107,7 +107,7 @@ to quickly create a Cobra application.`,
 		data.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
 		data.Set("assertion", tokenString)
 
-		resp, err := c.Post("POST", mpUrl, strings.NewReader(data.Encode()))
+		resp, err := c.Post(mpUrl, "application/x-www-form-urlencoded", strings.NewReader(data.Encode()))
 		if err != nil {
 			logDebug("Maskinporten URL: %v", mpUrl)
 			logError(err, "Failed to post token to maskinporten")
