@@ -92,6 +92,8 @@ to quickly create a Cobra application.`,
 			"jti": uuid.NewString(),
 		})
 
+		token.Header["kid"] = jwkKey.KeyID()
+
 		tokenString, err := token.SignedString(&secretKey)
 		if err != nil {
 			logError(err, "Error signing token")
