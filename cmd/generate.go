@@ -6,9 +6,14 @@ package cmd
 import (
 	"crypto/rsa"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
-	"log"
+	"io"
 	"mtg/secrets"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -30,7 +35,7 @@ to quickly create a Cobra application.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		credentials, err := cmd.Flags().GetString("credentials")
 		if err != nil {
-			log.Fatal("Failed to get credentials.")
+			logError(err, "Failed to get credentials from command")
 		}
 
 		isTest, _ := cmd.Flags().GetBool("test")
@@ -44,32 +49,39 @@ to quickly create a Cobra application.`,
 		}
 
 		if aud == "" {
-			log.Fatal("Failed to interpret if test or prod was specified")
+			logErrorMessage("Failed to interpret if test or prod was specified")
 		}
+
+		exchangeAltinn, err := cmd.Flags().GetString("exchange")
+		if err != nil {
+			logError(err, "Failed to altinn exchange environment from command.")
+		}
+
+		validateAltinnEnvironment(exchangeAltinn)
 
 		clientId, encodedJwk, err := secrets.Get(credentials)
 		if err != nil {
-			log.Fatal("Failed to find credential set in secrets.")
+			logError(err, "Failed to find credential set in secrets.")
 		}
 
 		jwkData, err := base64.RawStdEncoding.DecodeString(encodedJwk)
 		if err != nil {
-			log.Fatal("Failed to decode the jwk from secrets")
+			logError(err, "Failed to decode the jwk from secrets")
 		}
 
-		// var keyData map[string]interface{}
-		// if err = json.Unmarshal(jwkData, &keyData); err != nil {
-		// 	log.Fatal("Error parsing jwk")
-		// }
+		var keyData map[string]interface{}
+		if err = json.Unmarshal(jwkData, &keyData); err != nil {
+			logError(err, "Failed to parse jwk from json structure")
+		}
 
 		jwkKey, err := jwk.ParseKey(jwkData)
 		if err != nil {
-			log.Fatal("Failed parsing jwk key")
+			logError(err, "Failed parsing jwk key")
 		}
 
 		var secretKey rsa.PrivateKey
 		if err = jwkKey.Raw(&secretKey); err != nil {
-			log.Fatal("Error extracting the raw key from jwk", err)
+			logError(err, "Error extracting the raw key from jwk", err)
 		}
 
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
@@ -82,10 +94,87 @@ to quickly create a Cobra application.`,
 
 		tokenString, err := token.SignedString(&secretKey)
 		if err != nil {
-			log.Fatal("Error signing token", err)
+			logError(err, "Error signing token")
 		}
 
-		fmt.Printf("Generated token: %v", tokenString)
+		logDebug("Token generated to be sent to maskinporten", tokenString)
+
+		c := http.Client{}
+
+		mpUrl := fmt.Sprintf("%vtoken", aud)
+
+		data := url.Values{}
+		data.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+		data.Set("assertion", tokenString)
+
+		resp, err := c.Post("POST", mpUrl, strings.NewReader(data.Encode()))
+		if err != nil {
+			logDebug("Maskinporten URL: %v", mpUrl)
+			logError(err, "Failed to post token to maskinporten")
+		}
+
+		defer resp.Body.Close()
+		respBody, err := io.ReadAll(resp.Body)
+		if err != nil {
+			logError(err, "Failed to read body from response from maskinporten")
+		}
+
+		var mpResponse map[string]interface{}
+		if err = json.Unmarshal(respBody, &mpResponse); err != nil {
+			logDebug(string(respBody))
+			logError(err, "Failed to parse maskinporten response as json")
+		}
+
+		if resp.Status != "200 OK" {
+			logErrorMessage("Got %v status when posting token to maskinporten", resp.Status)
+		}
+
+		mpToken := mpResponse["access_token"]
+		if mpToken == nil || mpToken == "" {
+			logDebug(string(respBody))
+			logErrorMessage("Failed to get access_token property from maskinporten response body")
+		}
+
+		if exchangeAltinn == "" {
+			fmt.Print(mpToken)
+			os.Exit(0)
+		}
+
+		logDebug("Token received from maskinporten: %v", mpToken)
+
+		var altinnEnv string
+		if exchangeAltinn != "prod" {
+			altinnEnv = exchangeAltinn
+		}
+
+		aUrl := fmt.Sprintf("https://platform%v.altinn.no/authentication/api/v1/exchange/maskinporten", altinnEnv)
+
+		req, err := http.NewRequest("GET", aUrl, nil)
+		if err != nil {
+			logError(err, "Failed to create request for altinn exchange")
+		}
+
+		req.Header.Add("Authorization", fmt.Sprintf("Bearer %v", mpToken))
+
+		resp, err = c.Do(req)
+		if err != nil {
+			logDebug("Altinn token exchange URL: %v", aUrl)
+			logError(err, "Failed to post token to maskinporten")
+		}
+
+		if resp.Status != "200 OK" {
+			logErrorMessage("Got %v status when calling Altinn token exchange endpoint")
+		}
+
+		defer resp.Body.Close()
+		altinnRespBody, err := io.ReadAll(resp.Body)
+		if err != nil {
+			logError(err, "Failed to read body from response from maskinporten")
+		}
+
+		altinnToken := string(altinnRespBody)
+
+		fmt.Print(altinnToken)
 	},
 }
 
@@ -103,4 +192,10 @@ func init() {
 	generateCmd.MarkFlagRequired("credentials")
 
 	generateCmd.Flags().String("exchange", "", "The altinn environment to exchange the maskinporten token in")
+}
+
+func validateAltinnEnvironment(env string) {
+	if env != "tt02" && env != "prod" {
+		logErrorMessage("Environment %q was not recognized", env)
+	}
 }
