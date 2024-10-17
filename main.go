@@ -1,6 +1,6 @@
 package main
 
-import "maskinporten-token-generator/cmd"
+import "mtg/cmd"
 
 func main() {
 	cmd.Execute()

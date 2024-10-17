@@ -4,9 +4,10 @@ Copyright © 2024 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"github.com/spf13/cobra"
 	"log"
-	"maskinporten-token-generator/secrets"
+	"mtg/secrets"
+
+	"github.com/spf13/cobra"
 )
 
 // removeCmd represents the remove command

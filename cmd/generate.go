@@ -1,12 +1,9 @@
 /*
 Copyright © 2024 NAME HERE <EMAIL ADDRESS>
-
 */
 package cmd
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -21,20 +18,21 @@ Cobra is a CLI library for Go that empowers applications.
 This application is a tool to generate the needed files
 to quickly create a Cobra application.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("generate called")
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(generateCmd)
 
-	// Here you will define your flags and configuration settings.
+	generateCmd.Flags().StringSliceP("scopes", "s", []string{}, "Provide the needed scopes")
 
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// generateCmd.PersistentFlags().String("foo", "", "A help for foo")
+	generateCmd.Flags().Bool("test", false, "Generate token for test environment")
+	generateCmd.Flags().Bool("prod", false, "Generate token for prod environment")
+	generateCmd.MarkFlagsMutuallyExclusive("test", "prod")
+	generateCmd.MarkFlagsOneRequired("test", "prod")
 
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// generateCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	generateCmd.Flags().StringP("credentials", "c", "", "The name of the credentials set that should be used when generating the token")
+	generateCmd.MarkFlagRequired("credentials")
+
+	generateCmd.Flags().String("exchange", "", "The altinn environment to exchange the maskinporten token in")
 }

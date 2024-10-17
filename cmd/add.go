@@ -7,7 +7,7 @@ import (
 	"bufio"
 	"fmt"
 	"log"
-	"maskinporten-token-generator/secrets"
+	"mtg/secrets"
 	"os"
 	"strings"
 

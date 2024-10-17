@@ -6,7 +6,7 @@ package cmd
 import (
 	"fmt"
 	"log"
-	"maskinporten-token-generator/secrets"
+	"mtg/secrets"
 
 	"github.com/chrusty/go-tableprinter"
 	"github.com/spf13/cobra"

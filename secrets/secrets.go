@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	service  string = "maskinporten-token-getter"
+	service  string = "maskinporten-token-generator"
 	fileName string = "index.json"
 )
 
