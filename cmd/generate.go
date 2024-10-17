@@ -139,7 +139,7 @@ to quickly create a Cobra application.`,
 		}
 
 		if exchangeAltinn == "" {
-			fmt.Print(mpToken)
+			log.Info("Generated maskinporten token.", "token", mpToken)
 			os.Exit(0)
 		}
 
@@ -177,7 +177,7 @@ to quickly create a Cobra application.`,
 
 		altinnToken := string(altinnRespBody)
 
-		fmt.Print(altinnToken)
+		log.Info("Generated Altinn token.", "token", altinnToken)
 	},
 }
 

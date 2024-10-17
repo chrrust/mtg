@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"fmt"
 
 	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
@@ -25,15 +26,11 @@ to quickly create a Cobra application.`,
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
-	err := rootCmd.Execute()
-	if err != nil {
-		os.Exit(1)
-	}
-}
-
-func init() {
 	var logLevel string
+
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set the logging level (debug, info, warn, error)")
+
+	fmt.Print(logLevel)
 
 	switch logLevel {
 	case "debug":
@@ -48,4 +45,12 @@ func init() {
 		log.SetLevel(log.InfoLevel)
 		log.Warn("Invalid log level specified. Using 'info' level.")
 	}
+
+	err := rootCmd.Execute()
+	if err != nil {
+		os.Exit(1)
+	}
+}
+
+func init() {
 }
