@@ -87,8 +87,8 @@ to quickly create a Cobra application.`,
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
 			"aud": aud,
 			"iss": clientId,
-			"iat": time.Now().UTC().Unix(),
-			"exp": time.Now().UTC().Add(time.Hour * 1).Unix(),
+			"iat": time.Now().Unix(),
+			"exp": time.Now().Add(time.Minute * 2).Unix(),
 			"jti": uuid.NewString(),
 		})
 
