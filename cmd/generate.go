@@ -84,6 +84,11 @@ to quickly create a Cobra application.`,
 		if err = jwkKey.Raw(&secretKey); err != nil {
 			log.Fatal("Error extracting the raw key from jwk", "err", err)
 		}
+		
+		scopes, err := cmd.Flags().GetStringSlice("scopes")
+		if err != nil {
+			log.Fatal("Failed to get scopes from command", "err", err)
+		}
 
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
 			"aud": aud,
@@ -91,6 +96,7 @@ to quickly create a Cobra application.`,
 			"iat": time.Now().Unix(),
 			"exp": time.Now().Add(time.Minute * 2).Unix(),
 			"jti": uuid.NewString(),
+			"scope": strings.Join(scopes, " "),
 		})
 
 		token.Header["kid"] = jwkKey.KeyID()
