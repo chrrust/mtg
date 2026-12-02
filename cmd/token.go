@@ -87,7 +87,7 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 			}
 		}
 
-		clientID, encodedKey, err := secrets.Get(name)
+		clientID, encodedKey, err := lookupCredentials(name)
 		if err != nil {
 			return fmt.Errorf("reading the credential set: %w", err)
 		}
@@ -112,7 +112,7 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 		log.Debug("Signed grant for Maskinporten", "jwt", grant)
 
 		client := &http.Client{}
-		mpToken, err := getMaskinportenToken(client, maskinportenAudience(env)+"token", grant)
+		mpToken, err := getMaskinportenToken(client, maskinportenBaseURL(env)+maskinportenTokenPath, grant)
 		if err != nil {
 			return err
 		}
@@ -152,6 +152,10 @@ func init() {
 	tokenCmd.Flags().Bool("raw", false, "Write only the token to stdout, for use in pipes")
 }
 
+// lookupCredentials returns the client ID and the base64-encoded JWK of a
+// stored credential set. It is a variable so tests don't need a keychain.
+var lookupCredentials = secrets.Get
+
 // maskinportenAudience returns the audience of grants for Maskinporten in
 // env, which is test or prod.
 func maskinportenAudience(env string) string {
@@ -160,6 +164,18 @@ func maskinportenAudience(env string) string {
 	}
 	return "https://test.maskinporten.no/"
 }
+
+// maskinportenBaseURL returns the base URL of Maskinporten in env, which is
+// test or prod. It is a variable so tests can send the grant to a local
+// server. The audience in the grant stays the real one.
+var maskinportenBaseURL = func(env string) string {
+	if env == "prod" {
+		return "https://maskinporten.no"
+	}
+	return "https://test.maskinporten.no"
+}
+
+const maskinportenTokenPath = "/token"
 
 // signGrant returns a JWT grant for Maskinporten, signed with key and valid
 // for two minutes. kid is the ID of the key on the Maskinporten client.
