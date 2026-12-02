@@ -4,8 +4,12 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -14,45 +18,70 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v5
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.21'
+          go-version-file: go.mod
+          # No build cache: release binaries are built from a clean state.
+          cache: false
 
-      - name: Build binary
+      - name: Build and zip binary
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
         run: |
-          mkdir -p dist/${{ matrix.goos }}_${{ matrix.goarch }}
-          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -o dist/${{ matrix.goos }}_${{ matrix.goarch }}/mtg
+          bin=mtg
+          if [ "$GOOS" = windows ]; then bin=mtg.exe; fi
+          mkdir -p build dist
+          go build -trimpath -ldflags "-s -w -X github.com/chrrust/mtg/cmd.version=${TAG}" -o "build/${bin}" .
+          # -j stores the binary and LICENSE at the root of the zip, not in a folder.
+          zip -j "dist/mtg_${TAG}_${GOOS}_${GOARCH}.zip" "build/${bin}" LICENSE
+          unzip -l "dist/mtg_${TAG}_${GOOS}_${GOARCH}.zip"
 
-      - name: Upload binaries
-        uses: actions/upload-artifact@v3
+      - name: Check version
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          got=$(build/mtg --version)
+          echo "$got"
+          test "$got" = "mtg version ${TAG}"
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.goos }}_${{ matrix.goarch }}_binary
-          path: dist/${{ matrix.goos }}_${{ matrix.goarch }}/mtg
+          name: mtg_${{ matrix.goos }}_${{ matrix.goarch }}
+          path: dist/*.zip
+          if-no-files-found: error
 
   release:
+    name: Upload release assets
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        
-      - name: Download binaries
-        uses: actions/download-artifact@v3
+      - name: Download zips
+        uses: actions/download-artifact@v4
         with:
+          pattern: mtg_*
           path: dist
+          merge-multiple: true
 
-      - name: Install GitHub CLI
-        run: sudo apt-get install gh
-  
-      - name: Upload release assets
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Write checksums
+        working-directory: dist
         run: |
-          cd dist
-          for osarch in *; do
-            zip -r $osarch.zip $osarch
-            gh release upload ${{ github.event.release.tag_name }} $osarch.zip
-          done
+          sha256sum *.zip > checksums.txt
+          cat checksums.txt
+
+      - name: Upload release assets
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" *.zip checksums.txt --clobber

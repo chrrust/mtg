@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"github.com/charmbracelet/log"
-	"mtg/secrets"
+	"github.com/chrrust/mtg/secrets"
 
 	"github.com/spf13/cobra"
 )
