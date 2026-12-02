@@ -193,3 +193,7 @@ Some errors and what they mean:
   `tt02` or `prod`.
 - On Linux, the keychain is the Secret Service (for example GNOME Keyring).
   Storing or reading credentials fails if no Secret Service is running.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
