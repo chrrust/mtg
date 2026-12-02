@@ -1,6 +1,3 @@
-/*
-Copyright © 2024 NAME HERE <EMAIL ADDRESS>
-*/
 package cmd
 
 import (
@@ -15,9 +12,25 @@ import (
 
 // addCmd represents the add command
 var addCmd = &cobra.Command{
-	Use:   "add",
-	Short: "Adds a new credentials set to work with",
-	Args:  cobra.ExactArgs(1),
+	Use:   "add <name>",
+	Short: "Store a new credential set under the given name",
+	Long: `Store a new credential set under the given name.
+
+You are prompted for:
+  Client ID            The Maskinporten client ID (a UUID).
+  Base64 Encoded JWK   The client's private RSA key as a JWK, base64-encoded.
+                       The JWK must include the "kid" of the key registered
+                       on the Maskinporten client.
+
+To base64-encode a JWK file without line breaks:
+  Linux:       base64 -w0 key.json
+  macOS:       base64 -i key.json
+  PowerShell:  [Convert]::ToBase64String([IO.File]::ReadAllBytes("key.json"))
+
+The name must not be in use already. To replace a credential set, remove it
+first with 'mtg credentials remove <name>'.`,
+	Example: `  mtg credentials add my-client-test`,
+	Args:    cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 

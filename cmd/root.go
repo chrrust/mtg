@@ -12,13 +12,21 @@ var logLevel string
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:   "mtg",
-	Short: "A brief description of your application",
-	Long: `A longer description that spans multiple lines and likely contains
-examples and usage of using your application. For example:
+	Short: "Maskinporten token generator",
+	Long: `mtg gets access tokens from Maskinporten and can exchange them for Altinn
+tokens.
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+It signs a JWT grant with a Maskinporten client's private key (JWK), sends it
+to Maskinporten and prints the access token it gets back.
+
+Getting started:
+  1. Store the client's ID and private key under a name of your choice:
+       mtg credentials add my-client
+  2. Get a token with them:
+       mtg generate -c my-client --test -s <scope>
+
+Private keys are kept in the operating system's keychain. Names and client IDs
+are kept in index.json next to the mtg executable.`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		switch logLevel {
 		case "debug":
@@ -46,5 +54,5 @@ func Execute() {
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set the logging level (debug, info, warn, error)")
+	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Log `level`: debug, info, warn or error")
 }
