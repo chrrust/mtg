@@ -53,24 +53,28 @@ func Get(key string) (string, string, error) {
 }
 
 func Remove(key string) error {
-	err := keyring.Delete(service, key)
-
-	if err != nil {
-		return err
-	}
-
 	index, err := getIndex()
 	if err != nil {
 		return err
 	}
 
+	// Check before deleting anything, so an unknown name gives a clear error.
 	if !keyExists(index, key) {
 		return fmt.Errorf("no credential set named %v exists", key)
 	}
 
+	// Update index.json first. If this fails, nothing has been deleted yet.
 	delete(index, key)
+	if err := setIndex(index); err != nil {
+		return err
+	}
 
-	return setIndex(index)
+	// A missing keychain entry is fine: the credential set is gone either way.
+	if err := keyring.Delete(service, key); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+		return fmt.Errorf("removed %v from index.json, but deleting its keychain entry failed: %w", key, err)
+	}
+
+	return nil
 }
 
 func Add(key string, clientId string, encodedJwk string) error {
