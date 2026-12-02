@@ -141,30 +141,71 @@ func TestFreshStartHasEmptyIndex(t *testing.T) {
 	}
 }
 
-func TestMigratesLegacyIndex(t *testing.T) {
+// Client IDs for old index files. Every release of mtg has checked that
+// client IDs are UUIDs, and the migration relies on that.
+const (
+	clientID1 = "11111111-1111-4111-8111-111111111111"
+	clientID2 = "22222222-2222-4222-8222-222222222222"
+)
+
+// newIndexFile creates configDir with an index.json holding dat, and returns
+// the path of that file.
+func newIndexFile(t *testing.T, configDir string, dat []byte) string {
+	t.Helper()
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatalf("os.MkdirAll: %v", err)
+	}
+	path := filepath.Join(configDir, fileName)
+	writeFile(t, path, dat, 0o600)
+	return path
+}
+
+func checkNotExist(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("os.Stat(%s) = %v, want the file to be gone", path, err)
+	}
+}
+
+func checkFileHolds(t *testing.T, path string, want []byte) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("os.ReadFile: %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s holds %s, want %s", path, got, want)
+	}
+}
+
+// failRemove makes deleting files fail for the rest of the test.
+func failRemove(t *testing.T) {
+	t.Helper()
+	orig := removeFile
+	removeFile = func(name string) error {
+		return &fs.PathError{Op: "remove", Path: name, Err: fs.ErrPermission}
+	}
+	t.Cleanup(func() { removeFile = orig })
+}
+
+func TestMovesLegacyIndex(t *testing.T) {
 	configDir, legacyDir := useTempStores(t)
 	logged := captureLog(t)
 
 	legacyPath := filepath.Join(legacyDir, fileName)
 	newPath := filepath.Join(configDir, fileName)
-	legacy := []byte(`{"prod":"client-1"}`)
+	legacy := []byte(`{"prod":"` + clientID1 + `"}`)
 	writeFile(t, legacyPath, legacy, 0o644)
 
 	index, err := List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if want := map[string]string{"prod": "client-1"}; !maps.Equal(index, want) {
+	if want := map[string]string{"prod": clientID1}; !maps.Equal(index, want) {
 		t.Errorf("List = %v, want %v", index, want)
 	}
-
-	got, err := os.ReadFile(newPath)
-	if err != nil {
-		t.Fatalf("reading the new index.json: %v", err)
-	}
-	if !bytes.Equal(got, legacy) {
-		t.Errorf("new index.json = %s, want a copy of the old one, %s", got, legacy)
-	}
+	checkFileHolds(t, newPath, legacy)
+	checkNotExist(t, legacyPath)
 
 	msg := logged.String()
 	wantMsg := "Moved the credential index from " + legacyPath + " to " + newPath + "."
@@ -172,9 +213,9 @@ func TestMigratesLegacyIndex(t *testing.T) {
 		t.Errorf("log = %q, want an INFO notice containing %q", msg, wantMsg)
 	}
 
-	// Later calls use the new file, and don't copy or log anything again.
+	// Later calls use the new file, and don't log anything.
 	logged.Reset()
-	if err := Add("test", "client-2", "jwk-2"); err != nil {
+	if err := Add("test", clientID2, "jwk-2"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	if _, err := List(); err != nil {
@@ -183,43 +224,187 @@ func TestMigratesLegacyIndex(t *testing.T) {
 	if logged.Len() != 0 {
 		t.Errorf("log after the first call = %q, want nothing logged", logged)
 	}
-	want := map[string]string{"prod": "client-1", "test": "client-2"}
+	want := map[string]string{"prod": clientID1, "test": clientID2}
 	if got := readIndexFile(t, newPath); !maps.Equal(got, want) {
 		t.Errorf("new index.json = %v, want %v", got, want)
 	}
-
-	// The old file is left as it was.
-	old, err := os.ReadFile(legacyPath)
-	if err != nil {
-		t.Fatalf("reading the old index.json: %v", err)
-	}
-	if !bytes.Equal(old, legacy) {
-		t.Errorf("old index.json = %s, want it unchanged, %s", old, legacy)
-	}
+	checkDirHolds(t, legacyDir)
 }
 
-func TestExistingIndexWinsOverLegacyIndex(t *testing.T) {
+func TestMoveKeepsOldFileItCantDelete(t *testing.T) {
 	configDir, legacyDir := useTempStores(t)
 	logged := captureLog(t)
+	failRemove(t)
 
-	writeFile(t, filepath.Join(legacyDir, fileName), []byte(`{"old":"client-old"}`), 0o644)
-	if err := os.MkdirAll(configDir, 0o700); err != nil {
-		t.Fatalf("os.MkdirAll: %v", err)
-	}
+	legacyPath := filepath.Join(legacyDir, fileName)
 	newPath := filepath.Join(configDir, fileName)
-	writeFile(t, newPath, []byte(`{"new":"client-new"}`), 0o600)
+	legacy := []byte(`{"prod":"` + clientID1 + `"}`)
+	writeFile(t, legacyPath, legacy, 0o644)
 
 	index, err := List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	want := map[string]string{"new": "client-new"}
-	if !maps.Equal(index, want) {
+	if want := map[string]string{"prod": clientID1}; !maps.Equal(index, want) {
 		t.Errorf("List = %v, want %v", index, want)
 	}
-	if got := readIndexFile(t, newPath); !maps.Equal(got, want) {
-		t.Errorf("new index.json = %v, want it unchanged, %v", got, want)
+	checkFileHolds(t, newPath, legacy)
+	checkFileHolds(t, legacyPath, legacy)
+
+	msg := logged.String()
+	for _, want := range []string{
+		"WARN",
+		"Copied the credential index from " + legacyPath + " to " + newPath,
+		"couldn't delete the old file",
+		"permission denied",
+		"you can delete it",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("log = %q, want it to contain %q", msg, want)
+		}
 	}
+
+	// Later calls try again quietly: the warning is shown once.
+	logged.Reset()
+	if _, err := List(); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if logged.Len() != 0 {
+		t.Errorf("log after the first call = %q, want nothing logged", logged)
+	}
+	checkFileHolds(t, legacyPath, legacy)
+}
+
+func TestDeletesLeftoverLegacyIndex(t *testing.T) {
+	// An earlier build of mtg copied the old file and left it in place. Since
+	// then, a credential set was added to the new file.
+	configDir, legacyDir := useTempStores(t)
+	logged := captureLog(t)
+
+	legacyPath := filepath.Join(legacyDir, fileName)
+	writeFile(t, legacyPath, []byte(`{"prod":"`+clientID1+`"}`), 0o644)
+	current := []byte(`{"prod":"` + clientID1 + `","test":"` + clientID2 + `"}`)
+	newPath := newIndexFile(t, configDir, current)
+
+	index, err := List()
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if want := map[string]string{"prod": clientID1, "test": clientID2}; !maps.Equal(index, want) {
+		t.Errorf("List = %v, want %v", index, want)
+	}
+	checkNotExist(t, legacyPath)
+	checkFileHolds(t, newPath, current)
+
+	msg := logged.String()
+	wantMsg := "Deleted " + legacyPath + ", an old copy of the credential index. mtg uses " + newPath + "."
+	if !strings.Contains(msg, "INFO") || !strings.Contains(msg, wantMsg) {
+		t.Errorf("log = %q, want an INFO notice containing %q", msg, wantMsg)
+	}
+}
+
+func TestKeepsLegacyIndexWithCredentialSetsTheNewOneLacks(t *testing.T) {
+	tests := map[string]string{
+		"name missing":       `{"old":"` + clientID1 + `"}`,
+		"different clientID": `{"new":"` + clientID1 + `"}`,
+	}
+	for name, legacyJSON := range tests {
+		t.Run(name, func(t *testing.T) {
+			configDir, legacyDir := useTempStores(t)
+			logged := captureLog(t)
+
+			legacyPath := filepath.Join(legacyDir, fileName)
+			legacy := []byte(legacyJSON)
+			writeFile(t, legacyPath, legacy, 0o644)
+			current := []byte(`{"new":"` + clientID2 + `"}`)
+			newPath := newIndexFile(t, configDir, current)
+
+			index, err := List()
+			if err != nil {
+				t.Fatalf("List: %v", err)
+			}
+			if want := map[string]string{"new": clientID2}; !maps.Equal(index, want) {
+				t.Errorf("List = %v, want %v", index, want)
+			}
+			checkFileHolds(t, legacyPath, legacy)
+			checkFileHolds(t, newPath, current)
+			if logged.Len() != 0 {
+				t.Errorf("log = %q, want nothing logged", logged)
+			}
+		})
+	}
+}
+
+func TestLeavesOtherIndexFilesAlone(t *testing.T) {
+	tests := map[string]string{
+		"not JSON":          `<html></html>`,
+		"not a flat object": `{"pages":["a","b"]}`,
+		"values not UUIDs":  `{"prod":"client-1"}`,
+		"some values UUIDs": `{"prod":"` + clientID1 + `","x":"y"}`,
+		"empty file":        ``,
+		"JSON array":        `["` + clientID1 + `"]`,
+	}
+	for name, legacyJSON := range tests {
+		t.Run(name, func(t *testing.T) {
+			configDir, legacyDir := useTempStores(t)
+			logged := captureLog(t)
+
+			legacyPath := filepath.Join(legacyDir, fileName)
+			legacy := []byte(legacyJSON)
+			writeFile(t, legacyPath, legacy, 0o644)
+
+			index, err := List()
+			if err != nil {
+				t.Fatalf("List: %v", err)
+			}
+			if len(index) != 0 {
+				t.Errorf("List = %v, want an empty index", index)
+			}
+			checkFileHolds(t, legacyPath, legacy)
+			checkNotExist(t, filepath.Join(configDir, fileName))
+
+			msg := logged.String()
+			wantMsg := "Found " + legacyPath + ", but it isn't an mtg credential index"
+			if !strings.Contains(msg, "WARN") || !strings.Contains(msg, wantMsg) {
+				t.Errorf("log = %q, want a WARN notice containing %q", msg, wantMsg)
+			}
+
+			// Once there is a new index, the other file is left alone quietly.
+			if err := Add("test", clientID2, "jwk-2"); err != nil {
+				t.Fatalf("Add: %v", err)
+			}
+			logged.Reset()
+			if _, err := List(); err != nil {
+				t.Fatalf("List: %v", err)
+			}
+			if logged.Len() != 0 {
+				t.Errorf("log once the new index exists = %q, want nothing logged", logged)
+			}
+			checkFileHolds(t, legacyPath, legacy)
+		})
+	}
+}
+
+func TestIndexIsKeptWhenExecutableIsInConfigDir(t *testing.T) {
+	// mtg is run from its own config folder, so the old and the new path of
+	// index.json are the same file.
+	configDir := filepath.Join(t.TempDir(), "mtg")
+	useTestStores(t, configDir, configDir)
+	logged := captureLog(t)
+
+	if err := Add("prod", clientID1, "jwk-1"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	for range 2 {
+		index, err := List()
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		if want := map[string]string{"prod": clientID1}; !maps.Equal(index, want) {
+			t.Errorf("List = %v, want %v", index, want)
+		}
+	}
+	checkDirHolds(t, configDir, fileName)
 	if logged.Len() != 0 {
 		t.Errorf("log = %q, want nothing logged", logged)
 	}
@@ -269,7 +454,7 @@ func TestIndexPermissions(t *testing.T) {
 		captureLog(t)
 
 		// Older versions wrote index.json with mode 0777.
-		writeFile(t, filepath.Join(legacyDir, fileName), []byte(`{"prod":"client-1"}`), 0o777)
+		writeFile(t, filepath.Join(legacyDir, fileName), []byte(`{"prod":"`+clientID1+`"}`), 0o777)
 
 		if _, err := List(); err != nil {
 			t.Fatalf("List: %v", err)
@@ -282,7 +467,7 @@ func TestIndexPermissions(t *testing.T) {
 func TestWritesLeaveNoTempFiles(t *testing.T) {
 	configDir, legacyDir := useTempStores(t)
 	captureLog(t)
-	writeFile(t, filepath.Join(legacyDir, fileName), []byte(`{"prod":"client-1"}`), 0o644)
+	writeFile(t, filepath.Join(legacyDir, fileName), []byte(`{"prod":"`+clientID1+`"}`), 0o644)
 
 	if err := Add("test", "client-2", "jwk-2"); err != nil {
 		t.Fatalf("Add: %v", err)
