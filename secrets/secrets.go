@@ -15,7 +15,8 @@ const (
 	fileName string = "index.json"
 )
 
-func getAppDir() (string, error) {
+// getAppDir is a variable so tests can keep index.json in a temporary directory.
+var getAppDir = func() (string, error) {
 	exePath, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -73,23 +74,26 @@ func Remove(key string) error {
 }
 
 func Add(key string, clientId string, encodedJwk string) error {
-	err := keyring.Set(service, key, encodedJwk)
-
-	if err != nil {
-		return err
-	}
-
 	index, err := getIndex()
 	if err != nil {
 		return err
 	}
 
+	// Check before writing anything, so an existing credential set is never overwritten.
 	if keyExists(index, key) {
 		return fmt.Errorf("a credential set named %v already exists", key)
 	}
 
+	if err := keyring.Set(service, key, encodedJwk); err != nil {
+		return err
+	}
+
 	index[key] = clientId
 	if err := setIndex(index); err != nil {
+		// Undo the keychain write so the keychain and index.json stay consistent.
+		if delErr := keyring.Delete(service, key); delErr != nil {
+			return fmt.Errorf("%w (removing the keychain entry for %v also failed: %v)", err, key, delErr)
+		}
 		return err
 	}
 
