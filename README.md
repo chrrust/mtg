@@ -172,6 +172,8 @@ is the signed grant and the raw responses from Maskinporten and Altinn. For
 **Debug output includes tokens and the signed grant.** Treat it as a secret:
 don't paste it into issues, chats or anywhere public.
 
+When you report a problem, include the output of `mtg --version`.
+
 Some errors and what they mean:
 
 - `no token on stdin (when piping from 'mtg generate', pass --raw to it)`:
