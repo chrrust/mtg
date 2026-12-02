@@ -17,13 +17,18 @@ var rootCmd = &cobra.Command{
 tokens.
 
 It signs a JWT grant with a Maskinporten client's private key (JWK), sends it
-to Maskinporten and prints the access token it gets back.
+to Maskinporten and prints the access token it gets back. 'mtg exchange'
+turns a Maskinporten token you already have into an Altinn token.
 
 Getting started:
   1. Store the client's ID and private key under a name of your choice:
        mtg credentials add my-client
   2. Get a token with them:
        mtg generate -c my-client --test -s <scope>
+
+Tokens are written to the log on stderr. Add --raw to 'generate' or
+'exchange' to write only the token to stdout, for pipes and scripts:
+  mtg generate -c my-client --test -s <scope> --raw | mtg exchange --env tt02
 
 Private keys are kept in the operating system's keychain. Names and client IDs
 are kept in index.json next to the mtg executable.`,
