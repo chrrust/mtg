@@ -15,8 +15,8 @@ Download the zip for your OS and architecture from the
 [releases page](https://github.com/chrrust/mtg/releases). There are builds for
 Linux, macOS (`darwin`) and Windows, each for `amd64` and `arm64`, named
 `mtg_<version>_<os>_<arch>.zip`, like `mtg_v1.0.0_linux_amd64.zip` and
-`mtg_v1.0.0_darwin_arm64.zip`. Each zip holds just the binary: `mtg`, or
-`mtg.exe` on Windows.
+`mtg_v1.0.0_darwin_arm64.zip`. Each zip holds the binary (`mtg`, or
+`mtg.exe` on Windows) and the `LICENSE` file.
 
 - On Linux and macOS, make it executable if it isn't: `chmod +x mtg`.
 
