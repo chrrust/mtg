@@ -160,6 +160,9 @@ is the signed grant and the raw responses from Maskinporten and Altinn. For
 **Debug output includes tokens and the signed grant.** Treat it as a secret:
 don't paste it into issues, chats or anywhere public.
 
+Errors are written to stderr as `Error: <message>`, and mtg exits with a
+non-zero status. When a flag or argument is wrong, the usage text follows.
+
 Some errors and what they mean:
 
 - `no token on stdin (when piping from 'mtg token', pass --raw to it)`:
@@ -167,7 +170,8 @@ Some errors and what they mean:
   reaches the pipe.
 - `no token given: pipe a token in or pass it as an argument`: `mtg exchange`
   had no token argument, and stdin was a terminal (or `/dev/null`).
-- `unknown Altinn environment` or `Environment "..." was not recognized`: use
-  `tt02` or `prod`.
+- `unknown Altinn environment`: use `tt02` or `prod`.
+- `no credential set named ... exists`: run `mtg credentials list` to see
+  the stored names.
 - On Linux, the keychain is the Secret Service (for example GNOME Keyring).
   Storing or reading credentials fails if no Secret Service is running.

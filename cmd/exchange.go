@@ -93,8 +93,19 @@ var altinnBaseURL = func(env string) string {
 const altinnExchangePath = "/authentication/api/v1/exchange/maskinporten"
 
 // maxErrorBodyLen is the longest response body that is included in the error
-// for a failed exchange. Run with --log-level debug to see longer ones.
+// for a failed request. Run with --log-level debug to see longer ones.
 const maxErrorBodyLen = 512
+
+// responseError returns the error for a response from service with a status
+// other than 200 OK. A short body is included, since it often says what went
+// wrong.
+func responseError(service, status string, body []byte) error {
+	msg := fmt.Sprintf("%v returned %v", service, status)
+	if detail := strings.TrimSpace(string(body)); detail != "" && len(detail) <= maxErrorBodyLen {
+		msg += ": " + detail
+	}
+	return errors.New(msg)
+}
 
 // checkAltinnEnvironment returns an error unless env is tt02 or prod.
 func checkAltinnEnvironment(env string) error {
@@ -130,11 +141,7 @@ func exchangeForAltinnToken(client *http.Client, env, maskinportenToken string) 
 	log.Debug("Altinn token exchange response", "status", resp.Status, "body", string(body))
 
 	if resp.StatusCode != http.StatusOK {
-		msg := fmt.Sprintf("Altinn token exchange returned %v", resp.Status)
-		if detail := strings.TrimSpace(string(body)); detail != "" && len(detail) <= maxErrorBodyLen {
-			msg += ": " + detail
-		}
-		return "", errors.New(msg)
+		return "", responseError("Altinn token exchange", resp.Status, body)
 	}
 	if err != nil {
 		return "", fmt.Errorf("reading the response from Altinn: %w", err)

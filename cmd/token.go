@@ -4,6 +4,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mtg/secrets"
@@ -57,132 +58,79 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 
   # Write only the token to stdout and capture it in a variable
   TOKEN=$(mtg token -c my-client --test -s <scope> --raw)`,
-	Run: func(cmd *cobra.Command, args []string) {
-		credentials, err := cmd.Flags().GetString("credentials")
-		if err != nil {
-			log.Fatal("Failed to get credentials from command.", "err", err)
-		}
+	RunE: func(cmd *cobra.Command, args []string) error {
+		// Flags are parsed by now, so printing the usage text would not help
+		// with any of the errors below.
+		cmd.SilenceUsage = true
 
+		name, _ := cmd.Flags().GetString("credentials")
 		isTest, _ := cmd.Flags().GetBool("test")
 		isProd, _ := cmd.Flags().GetBool("prod")
-
-		var aud string
-		if isTest {
-			aud = "https://test.maskinporten.no/"
-		} else if isProd {
-			aud = "https://maskinporten.no/"
-		}
-
-		if aud == "" {
-			log.Fatal("Failed to interpret if test or prod was specified")
-		}
-
-		exchangeAltinn, err := cmd.Flags().GetString("exchange")
-		if err != nil {
-			log.Fatal("Failed to altinn exchange environment from command.", "err", err)
-		}
-
-		validateAltinnEnvironment(exchangeAltinn)
-
+		scopes, _ := cmd.Flags().GetStringSlice("scopes")
+		exchangeEnv, _ := cmd.Flags().GetString("exchange")
 		raw, _ := cmd.Flags().GetBool("raw")
 
-		clientId, encodedJwk, err := secrets.Get(credentials)
+		var env string
+		switch {
+		case isTest:
+			env = "test"
+		case isProd:
+			env = "prod"
+		default:
+			// Cobra's flag checks let --test=false through.
+			return errors.New("choose Maskinporten test or production with --test or --prod")
+		}
+
+		if exchangeEnv != "" {
+			if err := checkAltinnEnvironment(exchangeEnv); err != nil {
+				return err
+			}
+		}
+
+		clientID, encodedKey, err := secrets.Get(name)
 		if err != nil {
-			log.Fatal("Failed to find credential set in secrets.", "err", err)
+			return fmt.Errorf("reading the credential set: %w", err)
 		}
 
-		jwkData, err := base64.StdEncoding.DecodeString(encodedJwk)
+		jwkData, err := base64.StdEncoding.DecodeString(encodedKey)
 		if err != nil {
-			log.Fatal("Failed to decode the jwk from secrets", "err", err)
+			return fmt.Errorf("decoding the key of credential set %q: %w", name, err)
 		}
-
-		var keyData map[string]interface{}
-		if err = json.Unmarshal(jwkData, &keyData); err != nil {
-			log.Fatal("Failed to parse jwk from json structure", "err", err)
-		}
-
-		jwkKey, err := jwk.ParseKey(jwkData)
+		key, err := jwk.ParseKey(jwkData)
 		if err != nil {
-			log.Fatal("Failed parsing jwk key", "err", err)
+			return fmt.Errorf("parsing the key of credential set %q: %w", name, err)
+		}
+		var privateKey rsa.PrivateKey
+		if err := key.Raw(&privateKey); err != nil {
+			return fmt.Errorf("the key of credential set %q is not an RSA private key: %w", name, err)
 		}
 
-		var secretKey rsa.PrivateKey
-		if err = jwkKey.Raw(&secretKey); err != nil {
-			log.Fatal("Error extracting the raw key from jwk", "err", err)
-		}
-
-		scopes, err := cmd.Flags().GetStringSlice("scopes")
+		grant, err := signGrant(&privateKey, key.KeyID(), clientID, maskinportenAudience(env), scopes)
 		if err != nil {
-			log.Fatal("Failed to get scopes from command", "err", err)
+			return err
 		}
+		log.Debug("Signed grant for Maskinporten", "jwt", grant)
 
-		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
-			"aud":   aud,
-			"iss":   clientId,
-			"iat":   time.Now().Unix(),
-			"exp":   time.Now().Add(time.Minute * 2).Unix(),
-			"jti":   uuid.NewString(),
-			"scope": strings.Join(scopes, " "),
-		})
-
-		token.Header["kid"] = jwkKey.KeyID()
-
-		tokenString, err := token.SignedString(&secretKey)
+		client := &http.Client{}
+		mpToken, err := getMaskinportenToken(client, maskinportenAudience(env)+"token", grant)
 		if err != nil {
-			log.Fatal("Error signing token", "err", err)
+			return err
 		}
 
-		log.Debug("Jwt generated to be sent to maskinporten", "jwt", tokenString)
-
-		c := http.Client{}
-
-		mpUrl := fmt.Sprintf("%vtoken", aud)
-
-		data := url.Values{}
-		data.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
-		data.Set("assertion", tokenString)
-
-		resp, err := c.Post(mpUrl, "application/x-www-form-urlencoded", strings.NewReader(data.Encode()))
-		if err != nil {
-			log.Debug("Maskinporten URL", "URL", mpUrl)
-			log.Fatal("Failed to post token to maskinporten", "err", err)
-		}
-
-		defer resp.Body.Close()
-		respBody, err := io.ReadAll(resp.Body)
-		if err != nil {
-			log.Fatal("Failed to read body from response from maskinporten", "err", err)
-		}
-
-		log.Debug(string(respBody))
-
-		var mpResponse map[string]interface{}
-		if err = json.Unmarshal(respBody, &mpResponse); err != nil {
-			log.Fatal("Failed to parse maskinporten response as json", "err", err)
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			log.Fatal("Did not get 200 OK back from maskinporten", "statusCode", resp.Status)
-		}
-
-		mpToken, _ := mpResponse["access_token"].(string)
-		if mpToken == "" {
-			log.Fatal("Failed to get access_token property from maskinporten response body")
-		}
-
-		if exchangeAltinn == "" {
+		if exchangeEnv == "" {
 			reportToken(cmd, raw, "Generated maskinporten token.", mpToken)
-			return
+			return nil
 		}
 
 		log.Debug("JWT received from maskinporten", "jwt", mpToken)
 
-		altinnToken, err := exchangeForAltinnToken(&c, exchangeAltinn, mpToken)
+		altinnToken, err := exchangeForAltinnToken(client, exchangeEnv, mpToken)
 		if err != nil {
-			log.Fatal("Failed to exchange the maskinporten token for an Altinn token", "err", err)
+			return err
 		}
 
 		reportToken(cmd, raw, "Generated Altinn token.", altinnToken)
+		return nil
 	},
 }
 
@@ -204,10 +152,71 @@ func init() {
 	tokenCmd.Flags().Bool("raw", false, "Write only the token to stdout, for use in pipes")
 }
 
-func validateAltinnEnvironment(env string) {
-	if env != "" && checkAltinnEnvironment(env) != nil {
-		log.Fatalf("Environment %q was not recognized", env)
+// maskinportenAudience returns the audience of grants for Maskinporten in
+// env, which is test or prod.
+func maskinportenAudience(env string) string {
+	if env == "prod" {
+		return "https://maskinporten.no/"
 	}
+	return "https://test.maskinporten.no/"
+}
+
+// signGrant returns a JWT grant for Maskinporten, signed with key and valid
+// for two minutes. kid is the ID of the key on the Maskinporten client.
+func signGrant(key *rsa.PrivateKey, kid, clientID, audience string, scopes []string) (string, error) {
+	now := time.Now()
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+		"aud":   audience,
+		"iss":   clientID,
+		"iat":   now.Unix(),
+		"exp":   now.Add(2 * time.Minute).Unix(),
+		"jti":   uuid.NewString(),
+		"scope": strings.Join(scopes, " "),
+	})
+	token.Header["kid"] = kid
+
+	signed, err := token.SignedString(key)
+	if err != nil {
+		return "", fmt.Errorf("signing the grant: %w", err)
+	}
+	return signed, nil
+}
+
+// getMaskinportenToken sends grant to the Maskinporten token endpoint at
+// tokenURL and returns the access token from the response.
+func getMaskinportenToken(client *http.Client, tokenURL, grant string) (string, error) {
+	log.Debug("Maskinporten token URL", "URL", tokenURL)
+
+	form := url.Values{}
+	form.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+	form.Set("assertion", grant)
+
+	resp, err := client.PostForm(tokenURL, form)
+	if err != nil {
+		return "", fmt.Errorf("sending the grant to Maskinporten: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	log.Debug("Maskinporten token response", "status", resp.Status, "body", string(body))
+
+	if resp.StatusCode != http.StatusOK {
+		return "", responseError("Maskinporten", resp.Status, body)
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading the response from Maskinporten: %w", err)
+	}
+
+	var result struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return "", fmt.Errorf("parsing the response from Maskinporten: %w", err)
+	}
+	if result.AccessToken == "" {
+		return "", errors.New("Maskinporten's response has no access_token")
+	}
+	return result.AccessToken, nil
 }
 
 // reportToken shows the token the user asked for. With raw, only the token and

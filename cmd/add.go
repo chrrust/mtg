@@ -1,10 +1,10 @@
 package cmd
 
 import (
+	"fmt"
 	"mtg/secrets"
 	"strings"
 
-	"github.com/charmbracelet/log"
 	"github.com/google/uuid"
 	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
@@ -31,7 +31,9 @@ The name must not be in use already. To replace a credential set, remove it
 first with 'mtg credentials remove <name>'.`,
 	Example: `  mtg credentials add my-client-test`,
 	Args:    cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cmd.SilenceUsage = true
+
 		name := args[0]
 
 		clientIdPrompt := promptui.Prompt{
@@ -41,7 +43,7 @@ first with 'mtg credentials remove <name>'.`,
 
 		clientId, err := clientIdPrompt.Run()
 		if err != nil {
-			log.Fatal(err, "Prompt for client ID failed")
+			return fmt.Errorf("prompting for the client ID: %w", err)
 		}
 
 		encodedJwkPrompt := promptui.Prompt{
@@ -50,13 +52,14 @@ first with 'mtg credentials remove <name>'.`,
 
 		encodedJwk, err := encodedJwkPrompt.Run()
 		if err != nil {
-			log.Fatal("Prompt for base64 encoded jwk failed", "err", err)
+			return fmt.Errorf("prompting for the JWK: %w", err)
 		}
 
 		err = secrets.Add(name, strings.TrimSpace(clientId), strings.TrimSpace(encodedJwk))
 		if err != nil {
-			log.Fatal(err)
+			return fmt.Errorf("storing the credential set: %w", err)
 		}
+		return nil
 	},
 }
 
