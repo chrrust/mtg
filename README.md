@@ -21,6 +21,18 @@ folder with the `mtg` binary in it.
 - On Windows, the file is named `mtg` with no extension. Rename it to
   `mtg.exe`.
 
+### With `go install`
+
+You need Go 1.23.1 or newer.
+
+```sh
+go install github.com/chrrust/mtg@latest
+```
+
+This installs `mtg` (`mtg.exe` on Windows) in `$(go env GOPATH)/bin`, or in
+`$GOBIN` if that is set. Make sure that folder is on your `PATH`. Use a tag
+instead of `latest`, such as `@v1.0.0`, to install a specific release.
+
 ### From source
 
 You need Go 1.23.1 or newer.

@@ -1,6 +1,6 @@
 package main
 
-import "mtg/cmd"
+import "github.com/chrrust/mtg/cmd"
 
 func main() {
 	cmd.Execute()
