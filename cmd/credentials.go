@@ -1,6 +1,3 @@
-/*
-Copyright © 2024 NAME HERE <EMAIL ADDRESS>
-*/
 package cmd
 
 import (
@@ -10,25 +7,21 @@ import (
 // credentialsCmd represents the credentials command
 var credentialsCmd = &cobra.Command{
 	Use:   "credentials",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
+	Short: "Manage the credential sets used to sign token requests",
+	Long: `Manage credential sets.
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+A credential set is a Maskinporten client ID and that client's private key
+(a base64-encoded JWK), stored under a name you choose. Pass the name to
+'mtg generate -c <name>' to get a token for that client.
+
+The private key is stored in the operating system's keychain, under the
+service "maskinporten-token-generator". The name and client ID are stored in
+index.json next to the mtg executable.`,
+	Example: `  mtg credentials add my-client
+  mtg credentials list
+  mtg credentials remove my-client`,
 }
 
 func init() {
 	rootCmd.AddCommand(credentialsCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// credentialsCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// credentialsCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }

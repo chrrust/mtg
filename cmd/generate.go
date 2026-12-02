@@ -1,6 +1,3 @@
-/*
-Copyright © 2024 NAME HERE <EMAIL ADDRESS>
-*/
 package cmd
 
 import (
@@ -26,13 +23,30 @@ import (
 // generateCmd represents the generate command
 var generateCmd = &cobra.Command{
 	Use:   "generate",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
+	Short: "Get a Maskinporten token, optionally exchanged for an Altinn token",
+	Long: `Get an access token from Maskinporten using a stored credential set
+(see 'mtg credentials list').
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+mtg signs a JWT grant with the credential set's private key, valid for two
+minutes, and sends it to Maskinporten's token endpoint. The access token is
+printed when the request succeeds.
+
+Choose the Maskinporten environment with exactly one of --test or --prod.
+
+With --exchange, the Maskinporten token is then exchanged for an Altinn token
+and the Altinn token is printed instead. Altinn tt02 accepts tokens from
+Maskinporten test, and Altinn prod accepts tokens from Maskinporten prod.
+
+Run with --log-level debug to see the signed grant and the raw responses.`,
+	Example: `  # Maskinporten token from the test environment
+  mtg generate -c my-client --test -s altinn:serviceowner/instances.read
+
+  # Several scopes: separate them with commas, or repeat the flag
+  mtg generate -c my-client --prod -s scope:one,scope:two
+  mtg generate -c my-client --prod -s scope:one -s scope:two
+
+  # Exchange the Maskinporten token for an Altinn token in tt02
+  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02`,
 	Run: func(cmd *cobra.Command, args []string) {
 		credentials, err := cmd.Flags().GetString("credentials")
 		if err != nil {
@@ -190,17 +204,17 @@ to quickly create a Cobra application.`,
 func init() {
 	rootCmd.AddCommand(generateCmd)
 
-	generateCmd.Flags().StringSliceP("scopes", "s", []string{}, "Provide the needed scopes")
+	generateCmd.Flags().StringSliceP("scopes", "s", []string{}, "Scopes to request (comma-separated, or repeat -s)")
 
-	generateCmd.Flags().Bool("test", false, "Generate token for test environment")
-	generateCmd.Flags().Bool("prod", false, "Generate token for prod environment")
+	generateCmd.Flags().Bool("test", false, "Use Maskinporten test (test.maskinporten.no)")
+	generateCmd.Flags().Bool("prod", false, "Use Maskinporten production (maskinporten.no)")
 	generateCmd.MarkFlagsMutuallyExclusive("test", "prod")
 	generateCmd.MarkFlagsOneRequired("test", "prod")
 
-	generateCmd.Flags().StringP("credentials", "c", "", "The name of the credentials set that should be used when generating the token")
+	generateCmd.Flags().StringP("credentials", "c", "", "Credential set `name` to sign with (required)")
 	generateCmd.MarkFlagRequired("credentials")
 
-	generateCmd.Flags().String("exchange", "", "The altinn environment to exchange the maskinporten token in")
+	generateCmd.Flags().String("exchange", "", "Exchange for an Altinn token in `env`: tt02 or prod")
 }
 
 func validateAltinnEnvironment(env string) {
