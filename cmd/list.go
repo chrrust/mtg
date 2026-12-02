@@ -2,8 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"mtg/secrets"
 
+	"github.com/chrrust/mtg/secrets"
 	"github.com/chrusty/go-tableprinter"
 	"github.com/spf13/cobra"
 )

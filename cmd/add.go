@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mtg/secrets"
 	"os"
 	"strings"
 
+	"github.com/chrrust/mtg/secrets"
 	"github.com/google/uuid"
 	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"

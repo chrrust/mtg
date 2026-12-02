@@ -13,13 +13,33 @@ Maskinporten and gives you the access token it gets back. Run
 
 Download the zip for your OS and architecture from the
 [releases page](https://github.com/chrrust/mtg/releases). There are builds for
-Linux, macOS (`darwin`) and Windows, each for `amd64` and `arm64`, named like
-`linux_amd64_binary.zip` and `darwin_arm64_binary.zip`. Each zip holds a
-folder with the `mtg` binary in it.
+Linux, macOS (`darwin`) and Windows, each for `amd64` and `arm64`, named
+`mtg_<version>_<os>_<arch>.zip`, like `mtg_v1.0.0_linux_amd64.zip` and
+`mtg_v1.0.0_darwin_arm64.zip`. Each zip holds the binary (`mtg`, or
+`mtg.exe` on Windows) and the `LICENSE` file.
 
 - On Linux and macOS, make it executable if it isn't: `chmod +x mtg`.
-- On Windows, the file is named `mtg` with no extension. Rename it to
-  `mtg.exe`.
+
+Each release also has a `checksums.txt` with the SHA-256 of every zip. To
+check a download, compare its hash with the line for it in `checksums.txt`:
+
+```text
+Linux:       sha256sum mtg_v1.0.0_linux_amd64.zip
+macOS:       shasum -a 256 mtg_v1.0.0_darwin_arm64.zip
+PowerShell:  Get-FileHash mtg_v1.0.0_windows_amd64.zip
+```
+
+### With `go install`
+
+You need Go 1.23.1 or newer.
+
+```sh
+go install github.com/chrrust/mtg@latest
+```
+
+This installs `mtg` (`mtg.exe` on Windows) in `$(go env GOPATH)/bin`, or in
+`$GOBIN` if that is set. Make sure that folder is on your `PATH`. Use a tag
+instead of `latest`, such as `@v1.0.0`, to install a specific release.
 
 ### From source
 
@@ -190,6 +210,8 @@ is the signed grant and the raw responses from Maskinporten and Altinn. For
 **Debug output includes tokens and the signed grant.** Treat it as a secret:
 don't paste it into issues, chats or anywhere public.
 
+When you report a problem, include the output of `mtg --version`.
+
 Errors are written to stderr as `Error: <message>`, and mtg exits with a
 non-zero status. When a flag or argument is wrong, the usage text follows.
 
@@ -205,3 +227,7 @@ Some errors and what they mean:
   the stored names.
 - On Linux, the keychain is the Secret Service (for example GNOME Keyring).
   Storing or reading credentials fails if no Secret Service is running.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

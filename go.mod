@@ -1,4 +1,4 @@
-module mtg
+module github.com/chrrust/mtg
 
 go 1.23.1
 
