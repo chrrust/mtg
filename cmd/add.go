@@ -1,10 +1,10 @@
 package cmd
 
 import (
-	"mtg/secrets"
 	"strings"
 
 	"github.com/charmbracelet/log"
+	"github.com/chrrust/mtg/secrets"
 	"github.com/google/uuid"
 	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
