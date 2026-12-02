@@ -13,13 +13,21 @@ Maskinporten and gives you the access token it gets back. Run
 
 Download the zip for your OS and architecture from the
 [releases page](https://github.com/chrrust/mtg/releases). There are builds for
-Linux, macOS (`darwin`) and Windows, each for `amd64` and `arm64`, named like
-`linux_amd64_binary.zip` and `darwin_arm64_binary.zip`. Each zip holds a
-folder with the `mtg` binary in it.
+Linux, macOS (`darwin`) and Windows, each for `amd64` and `arm64`, named
+`mtg_<version>_<os>_<arch>.zip`, like `mtg_v1.0.0_linux_amd64.zip` and
+`mtg_v1.0.0_darwin_arm64.zip`. Each zip holds just the binary: `mtg`, or
+`mtg.exe` on Windows.
 
 - On Linux and macOS, make it executable if it isn't: `chmod +x mtg`.
-- On Windows, the file is named `mtg` with no extension. Rename it to
-  `mtg.exe`.
+
+Each release also has a `checksums.txt` with the SHA-256 of every zip. To
+check a download, compare its hash with the line for it in `checksums.txt`:
+
+```text
+Linux:       sha256sum mtg_v1.0.0_linux_amd64.zip
+macOS:       shasum -a 256 mtg_v1.0.0_darwin_arm64.zip
+PowerShell:  Get-FileHash mtg_v1.0.0_windows_amd64.zip
+```
 
 ### With `go install`
 
