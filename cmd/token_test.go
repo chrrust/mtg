@@ -128,16 +128,16 @@ type fakeStore struct {
 
 const fakeStoreService = "mtg-test"
 
-// useFakeStore points lookupCredentials at a new, empty fakeStore for the
-// rest of the test.
+// useFakeStore points lookupCredentials and addCredentials at a new, empty
+// fakeStore for the rest of the test.
 func useFakeStore(t *testing.T) *fakeStore {
 	t.Helper()
 	keyring.MockInit()
 	s := &fakeStore{index: map[string]string{}}
 
-	origLookup := lookupCredentials
-	lookupCredentials = s.get
-	t.Cleanup(func() { lookupCredentials = origLookup })
+	origLookup, origAdd := lookupCredentials, addCredentials
+	lookupCredentials, addCredentials = s.get, s.add
+	t.Cleanup(func() { lookupCredentials, addCredentials = origLookup, origAdd })
 	return s
 }
 
@@ -506,6 +506,28 @@ func TestGenerateIsGone(t *testing.T) {
 	}
 	if strings.Contains(stdout, "mp-token") || mp.requestCount() != 0 {
 		t.Error("generate got a token, want it to fail")
+	}
+}
+
+// A key stored before 'credentials add' checked keys is checked by token.
+func TestTokenCommandInvalidStoredKey(t *testing.T) {
+	store := useFakeStore(t)
+	noKid := base64.StdEncoding.EncodeToString(testJWK(t, testRSAKey(t), ""))
+	if err := store.add("old", testClientID, noKid); err != nil {
+		t.Fatal(err)
+	}
+	mp := startFakeMaskinporten(t, 200, mpTokenResponse)
+
+	stdout, _, _, err := executeToken(t, "-c", "old", "--test", "-s", "scope:one", "--raw")
+	want := `credential set "old" has an invalid key: the JWK has no "kid"`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("token: err = %v, want an error containing %q", err, want)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want nothing on a failure", stdout)
+	}
+	if n := mp.requestCount(); n != 0 {
+		t.Errorf("Maskinporten got %d requests, want none", n)
 	}
 }
 

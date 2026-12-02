@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"crypto/rsa"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,14 +14,13 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"github.com/lestrrat-go/jwx/jwk"
 	"github.com/spf13/cobra"
 )
 
 // tokenCmd represents the token command
 var tokenCmd = &cobra.Command{
 	Use:   "token",
-	Short: "Get a Maskinporten token, optionally exchanged for an Altinn token",
+	Short: "Get a Maskinporten token (or an Altinn token, with --exchange)",
 	// 'mtg generate' was renamed to 'mtg token'. It is not an alias: it
 	// still fails, but the error suggests 'token'.
 	SuggestFor: []string{"generate"},
@@ -92,20 +89,12 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 			return fmt.Errorf("reading the credential set: %w", err)
 		}
 
-		jwkData, err := base64.StdEncoding.DecodeString(encodedKey)
+		key, err := parseClientKey(encodedKey)
 		if err != nil {
-			return fmt.Errorf("decoding the key of credential set %q: %w", name, err)
-		}
-		key, err := jwk.ParseKey(jwkData)
-		if err != nil {
-			return fmt.Errorf("parsing the key of credential set %q: %w", name, err)
-		}
-		var privateKey rsa.PrivateKey
-		if err := key.Raw(&privateKey); err != nil {
-			return fmt.Errorf("the key of credential set %q is not an RSA private key: %w", name, err)
+			return fmt.Errorf("credential set %q has an invalid key: %w", name, err)
 		}
 
-		grant, err := signGrant(&privateKey, key.KeyID(), clientID, maskinportenAudience(env), scopes)
+		grant, err := signGrant(key, clientID, maskinportenAudience(env), scopes)
 		if err != nil {
 			return err
 		}
@@ -178,8 +167,8 @@ var maskinportenBaseURL = func(env string) string {
 const maskinportenTokenPath = "/token"
 
 // signGrant returns a JWT grant for Maskinporten, signed with key and valid
-// for two minutes. kid is the ID of the key on the Maskinporten client.
-func signGrant(key *rsa.PrivateKey, kid, clientID, audience string, scopes []string) (string, error) {
+// for two minutes.
+func signGrant(key *clientKey, clientID, audience string, scopes []string) (string, error) {
 	now := time.Now()
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
 		"aud":   audience,
@@ -189,9 +178,9 @@ func signGrant(key *rsa.PrivateKey, kid, clientID, audience string, scopes []str
 		"jti":   uuid.NewString(),
 		"scope": strings.Join(scopes, " "),
 	})
-	token.Header["kid"] = kid
+	token.Header["kid"] = key.kid
 
-	signed, err := token.SignedString(key)
+	signed, err := token.SignedString(key.private)
 	if err != nil {
 		return "", fmt.Errorf("signing the grant: %w", err)
 	}

@@ -52,11 +52,41 @@ mtg credentials add my-client
 You are prompted for:
 
 - **Client ID**: the Maskinporten client ID (a UUID).
-- **Base64 Encoded JWK**: the client's private RSA key as a JWK,
-  base64-encoded. The JWK must include the `kid` of the key registered on the
+- **JWK**: the client's private RSA key as a JWK, base64-encoded or as JSON
+  on one line. The JWK must include the `kid` of the key registered on the
   Maskinporten client.
 
-To base64-encode a JWK file without line breaks:
+mtg checks the key before it stores it. It must be the JWK of an RSA private
+key, not only the public part, and it must have a `kid`.
+
+To add a credential set without prompts, for example in a script, give the
+client ID with `--client-id` and the JWK file with `--jwk-file`. The file can
+hold the JWK as JSON, so there is no need to base64-encode it. With
+`--jwk-file -`, the JWK is read from stdin, and `--client-id` must be given
+too.
+
+```sh
+mtg credentials add my-client --client-id <client-id> --jwk-file key.json
+
+# Read the JWK from stdin, for example from a password manager
+pass show my-client-jwk |
+  mtg credentials add my-client --client-id <client-id> --jwk-file -
+```
+
+The JWK itself is never taken as a flag value, since flag values end up in
+your shell history and in the process list.
+
+mtg only prompts when stdin is a terminal. If a value is missing and stdin is
+not a terminal, mtg exits with an error instead of waiting for input.
+
+Without prompts, the key is still stored in the operating system's keychain.
+On Linux, that is the Secret Service, so one must be running, such as GNOME
+Keyring. Headless machines, such as most CI runners, usually don't have one,
+so `mtg credentials add` fails there.
+
+The prompt and `--jwk-file` also take the JWK base64-encoded, which is what
+earlier versions of mtg required. To base64-encode a JWK file without line
+breaks:
 
 ```text
 Linux:       base64 -w0 key.json
