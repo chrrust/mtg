@@ -31,7 +31,8 @@ Tokens are written to the log on stderr. Add --raw to 'generate' or
   mtg generate -c my-client --test -s <scope> --raw | mtg exchange --env tt02
 
 Private keys are kept in the operating system's keychain. Names and client IDs
-are kept in index.json next to the mtg executable.`,
+are kept in index.json in your user config folder ('mtg credentials --help'
+shows where).`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		switch logLevel {
 		case "debug":
