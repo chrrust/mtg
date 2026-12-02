@@ -55,10 +55,8 @@ This builds `mtg` (`mtg.exe` on Windows) in the current folder.
 
 ### Where to put it
 
-mtg writes `index.json` next to the executable, so keep `mtg` in a folder you
-can write to, for example a folder in your home directory that is on your
-`PATH`. Don't use `go run`: it runs a temporary build, so `index.json` would
-end up in a temporary folder and be lost.
+Put `mtg` in any folder on your `PATH`, such as `/usr/local/bin`. mtg doesn't
+write to the folder it's in.
 
 ## Set up credentials
 
@@ -125,8 +123,17 @@ Where things are stored:
 
 - The private key is stored in the operating system's keychain, under the
   service `maskinporten-token-generator`.
-- The name and client ID are stored in `index.json` next to the mtg
-  executable.
+- The name and client ID are stored in `index.json` in your user config
+  folder:
+  - Linux: `~/.config/mtg/index.json`, or `$XDG_CONFIG_HOME/mtg/index.json`
+    if `XDG_CONFIG_HOME` is set
+  - macOS: `~/Library/Application Support/mtg/index.json`
+  - Windows: `%AppData%\mtg\index.json`
+
+Older versions of mtg kept `index.json` next to the executable. If mtg finds
+no `index.json` in your config folder but does find one next to the
+executable, it copies it over once and tells you. After that, the old file
+isn't used, and you can delete it.
 
 ## Get a token
 

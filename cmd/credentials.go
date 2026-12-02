@@ -16,7 +16,11 @@ A credential set is a Maskinporten client ID and that client's private key
 
 The private key is stored in the operating system's keychain, under the
 service "maskinporten-token-generator". The name and client ID are stored in
-index.json next to the mtg executable.`,
+index.json in your user config folder:
+  Linux:    ~/.config/mtg/index.json, or $XDG_CONFIG_HOME/mtg/index.json
+            if XDG_CONFIG_HOME is set
+  macOS:    ~/Library/Application Support/mtg/index.json
+  Windows:  %AppData%\mtg\index.json`,
 	Example: `  mtg credentials add my-client
   mtg credentials add my-client --client-id <client-id> --jwk-file key.json
   mtg credentials list

@@ -31,7 +31,8 @@ to write only the token to stdout, for pipes and scripts:
   mtg token -c my-client --test -s <scope> --raw | mtg exchange --env tt02
 
 Private keys are kept in the operating system's keychain. Names and client IDs
-are kept in index.json next to the mtg executable.`,
+are kept in index.json in your user config folder ('mtg credentials --help'
+shows where).`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		switch logLevel {
 		case "debug":
