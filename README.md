@@ -81,7 +81,7 @@ Where things are stored:
 ## Get a token
 
 ```sh
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read
+mtg token -c my-client --test -s altinn:serviceowner/instances.read
 ```
 
 - `-c`, `--credentials`: the credential set to sign with. Required.
@@ -91,8 +91,8 @@ mtg generate -c my-client --test -s altinn:serviceowner/instances.read
   repeat the flag:
 
 ```sh
-mtg generate -c my-client --prod -s scope:one,scope:two
-mtg generate -c my-client --prod -s scope:one -s scope:two
+mtg token -c my-client --prod -s scope:one,scope:two
+mtg token -c my-client --prod -s scope:one -s scope:two
 ```
 
 By default the token is written to the log on stderr, like this:
@@ -103,23 +103,23 @@ By default the token is written to the log on stderr, like this:
 
 ## Pipes and scripts: `--raw`
 
-With `--raw`, `mtg generate` and `mtg exchange` write only the token and a
+With `--raw`, `mtg token` and `mtg exchange` write only the token and a
 newline to stdout. Errors still go to stderr and mtg exits with a non-zero
 status, so a failure never puts anything on stdout.
 
 ```sh
 # Capture the token in a variable
-TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)
+TOKEN=$(mtg token -c my-client --test -s <scope> --raw)
 
 # Use it with curl
 curl -H "Authorization: Bearer $TOKEN" https://<api>/<path>
 
 # Get a Maskinporten token and exchange it for an Altinn token
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read --raw |
+mtg token -c my-client --test -s altinn:serviceowner/instances.read --raw |
   mtg exchange --env tt02 --raw
 ```
 
-In PowerShell: `$TOKEN = mtg generate -c my-client --test -s <scope> --raw`.
+In PowerShell: `$TOKEN = mtg token -c my-client --test -s <scope> --raw`.
 
 In scripts, check the exit status (or use `set -e` in bash), since `TOKEN` is
 empty when mtg fails.
@@ -131,10 +131,10 @@ tokens from Maskinporten prod. So pair `--test` with `tt02`, and `--prod`
 with `prod`.
 
 To get a Maskinporten token and exchange it in one step, add `--exchange` to
-`mtg generate`:
+`mtg token`:
 
 ```sh
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
+mtg token -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
 ```
 
 To exchange a Maskinporten token you already have, use `mtg exchange`. It
@@ -153,7 +153,7 @@ waiting for input.
 
 ## Troubleshooting
 
-Add `--log-level debug` to any command to see more. For `mtg generate`, that
+Add `--log-level debug` to any command to see more. For `mtg token`, that
 is the signed grant and the raw responses from Maskinporten and Altinn. For
 `mtg exchange`, it is the exchange URL and Altinn's raw response.
 
@@ -162,8 +162,8 @@ don't paste it into issues, chats or anywhere public.
 
 Some errors and what they mean:
 
-- `no token on stdin (when piping from 'mtg generate', pass --raw to it)`:
-  without `--raw`, `mtg generate` writes the token to stderr, so nothing
+- `no token on stdin (when piping from 'mtg token', pass --raw to it)`:
+  without `--raw`, `mtg token` writes the token to stderr, so nothing
   reaches the pipe.
 - `no token given: pipe a token in or pass it as an argument`: `mtg exchange`
   had no token argument, and stdin was a terminal (or `/dev/null`).

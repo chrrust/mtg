@@ -30,15 +30,15 @@ and a newline are written to stdout, so it can be piped to another command
 or captured in a variable. Errors still go to stderr.
 
 To get a Maskinporten token and exchange it in one step, use
-'mtg generate --exchange'.
+'mtg token --exchange'.
 
 Run with --log-level debug to see the raw response from Altinn.`,
-	Example: `  # Pipe a token from 'mtg generate'
-  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --raw |
+	Example: `  # Pipe a token from 'mtg token'
+  mtg token -c my-client --test -s altinn:serviceowner/instances.read --raw |
     mtg exchange --env tt02 --raw
 
   # Capture both tokens in variables
-  TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)
+  TOKEN=$(mtg token -c my-client --test -s <scope> --raw)
   ALTINN_TOKEN=$(echo "$TOKEN" | mtg exchange --env tt02 --raw)
 
   # Read the token from a file
@@ -175,7 +175,7 @@ func readToken(args []string, in io.Reader, inIsTerminal bool) (string, error) {
 
 	token := strings.TrimSpace(string(data))
 	if token == "" {
-		return "", errors.New("no token on stdin (when piping from 'mtg generate', pass --raw to it)")
+		return "", errors.New("no token on stdin (when piping from 'mtg token', pass --raw to it)")
 	}
 	return token, nil
 }

@@ -19,10 +19,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// generateCmd represents the generate command
-var generateCmd = &cobra.Command{
-	Use:   "generate",
+// tokenCmd represents the token command
+var tokenCmd = &cobra.Command{
+	Use:   "token",
 	Short: "Get a Maskinporten token, optionally exchanged for an Altinn token",
+	// 'mtg generate' was renamed to 'mtg token'. It is not an alias: it
+	// still fails, but the error suggests 'token'.
+	SuggestFor: []string{"generate"},
 	Long: `Get an access token from Maskinporten using a stored credential set
 (see 'mtg credentials list').
 
@@ -42,17 +45,18 @@ as 'mtg exchange', or captured in a variable. Errors still go to stderr.
 
 Run with --log-level debug to see the signed grant and the raw responses.`,
 	Example: `  # Maskinporten token from the test environment
-  mtg generate -c my-client --test -s altinn:serviceowner/instances.read
+  mtg token -c my-client --test -s altinn:serviceowner/instances.read
 
   # Several scopes: separate them with commas, or repeat the flag
-  mtg generate -c my-client --prod -s scope:one,scope:two
-  mtg generate -c my-client --prod -s scope:one -s scope:two
+  mtg token -c my-client --prod -s scope:one,scope:two
+  mtg token -c my-client --prod -s scope:one -s scope:two
 
   # Exchange the Maskinporten token for an Altinn token in tt02
-  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
+  mtg token -c my-client --test -s altinn:serviceowner/instances.read \
+    --exchange tt02
 
   # Write only the token to stdout and capture it in a variable
-  TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)`,
+  TOKEN=$(mtg token -c my-client --test -s <scope> --raw)`,
 	Run: func(cmd *cobra.Command, args []string) {
 		credentials, err := cmd.Flags().GetString("credentials")
 		if err != nil {
@@ -183,21 +187,21 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 }
 
 func init() {
-	rootCmd.AddCommand(generateCmd)
+	rootCmd.AddCommand(tokenCmd)
 
-	generateCmd.Flags().StringSliceP("scopes", "s", []string{}, "Scopes to request (comma-separated, or repeat -s)")
+	tokenCmd.Flags().StringSliceP("scopes", "s", []string{}, "Scopes to request (comma-separated, or repeat -s)")
 
-	generateCmd.Flags().Bool("test", false, "Use Maskinporten test (test.maskinporten.no)")
-	generateCmd.Flags().Bool("prod", false, "Use Maskinporten production (maskinporten.no)")
-	generateCmd.MarkFlagsMutuallyExclusive("test", "prod")
-	generateCmd.MarkFlagsOneRequired("test", "prod")
+	tokenCmd.Flags().Bool("test", false, "Use Maskinporten test (test.maskinporten.no)")
+	tokenCmd.Flags().Bool("prod", false, "Use Maskinporten production (maskinporten.no)")
+	tokenCmd.MarkFlagsMutuallyExclusive("test", "prod")
+	tokenCmd.MarkFlagsOneRequired("test", "prod")
 
-	generateCmd.Flags().StringP("credentials", "c", "", "Credential set `name` to sign with (required)")
-	generateCmd.MarkFlagRequired("credentials")
+	tokenCmd.Flags().StringP("credentials", "c", "", "Credential set `name` to sign with (required)")
+	tokenCmd.MarkFlagRequired("credentials")
 
-	generateCmd.Flags().String("exchange", "", "Exchange for an Altinn token in `env`: tt02 or prod")
+	tokenCmd.Flags().String("exchange", "", "Exchange for an Altinn token in `env`: tt02 or prod")
 
-	generateCmd.Flags().Bool("raw", false, "Write only the token to stdout, for use in pipes")
+	tokenCmd.Flags().Bool("raw", false, "Write only the token to stdout, for use in pipes")
 }
 
 func validateAltinnEnvironment(env string) {
