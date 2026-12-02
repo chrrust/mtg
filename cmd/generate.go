@@ -9,7 +9,6 @@ import (
 	"mtg/secrets"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -37,6 +36,10 @@ With --exchange, the Maskinporten token is then exchanged for an Altinn token
 and the Altinn token is printed instead. Altinn tt02 accepts tokens from
 Maskinporten test, and Altinn prod accepts tokens from Maskinporten prod.
 
+The token is written to the log on stderr. With --raw, only the token and a
+newline are written to stdout, so it can be piped to another command, such
+as 'mtg exchange', or captured in a variable. Errors still go to stderr.
+
 Run with --log-level debug to see the signed grant and the raw responses.`,
 	Example: `  # Maskinporten token from the test environment
   mtg generate -c my-client --test -s altinn:serviceowner/instances.read
@@ -46,7 +49,10 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
   mtg generate -c my-client --prod -s scope:one -s scope:two
 
   # Exchange the Maskinporten token for an Altinn token in tt02
-  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02`,
+  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
+
+  # Write only the token to stdout and capture it in a variable
+  TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)`,
 	Run: func(cmd *cobra.Command, args []string) {
 		credentials, err := cmd.Flags().GetString("credentials")
 		if err != nil {
@@ -74,6 +80,8 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 
 		validateAltinnEnvironment(exchangeAltinn)
 
+		raw, _ := cmd.Flags().GetBool("raw")
+
 		clientId, encodedJwk, err := secrets.Get(credentials)
 		if err != nil {
 			log.Fatal("Failed to find credential set in secrets.", "err", err)
@@ -98,18 +106,18 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 		if err = jwkKey.Raw(&secretKey); err != nil {
 			log.Fatal("Error extracting the raw key from jwk", "err", err)
 		}
-		
+
 		scopes, err := cmd.Flags().GetStringSlice("scopes")
 		if err != nil {
 			log.Fatal("Failed to get scopes from command", "err", err)
 		}
 
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
-			"aud": aud,
-			"iss": clientId,
-			"iat": time.Now().Unix(),
-			"exp": time.Now().Add(time.Minute * 2).Unix(),
-			"jti": uuid.NewString(),
+			"aud":   aud,
+			"iss":   clientId,
+			"iat":   time.Now().Unix(),
+			"exp":   time.Now().Add(time.Minute * 2).Unix(),
+			"jti":   uuid.NewString(),
 			"scope": strings.Join(scopes, " "),
 		})
 
@@ -153,51 +161,24 @@ Run with --log-level debug to see the signed grant and the raw responses.`,
 			log.Fatal("Did not get 200 OK back from maskinporten", "statusCode", resp.Status)
 		}
 
-		mpToken := mpResponse["access_token"]
-		if mpToken == nil || mpToken == "" {
+		mpToken, _ := mpResponse["access_token"].(string)
+		if mpToken == "" {
 			log.Fatal("Failed to get access_token property from maskinporten response body")
 		}
 
 		if exchangeAltinn == "" {
-			log.Info("Generated maskinporten token.", "token", mpToken)
-			os.Exit(0)
+			reportToken(cmd, raw, "Generated maskinporten token.", mpToken)
+			return
 		}
 
 		log.Debug("JWT received from maskinporten", "jwt", mpToken)
 
-		var altinnEnv string
-		if exchangeAltinn != "prod" {
-			altinnEnv = fmt.Sprintf(".%v", exchangeAltinn)
-		}
-
-		aUrl := fmt.Sprintf("https://platform%v.altinn.no/authentication/api/v1/exchange/maskinporten", altinnEnv)
-
-		req, err := http.NewRequest("GET", aUrl, nil)
+		altinnToken, err := exchangeForAltinnToken(&c, exchangeAltinn, mpToken)
 		if err != nil {
-			log.Fatal("Failed to create request for altinn exchange", "err", err)
+			log.Fatal("Failed to exchange the maskinporten token for an Altinn token", "err", err)
 		}
 
-		req.Header.Add("Authorization", fmt.Sprintf("Bearer %v", mpToken))
-
-		resp, err = c.Do(req)
-		if err != nil {
-			log.Debug("Altinn token exchange URL", "URL", aUrl)
-			log.Fatal("Failed to post token to maskinporten", "err", err)
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			log.Fatal("Did not get 200 OK back from Altinn token exchange endpoint", "statusCode", resp.StatusCode)
-		}
-
-		defer resp.Body.Close()
-		altinnRespBody, err := io.ReadAll(resp.Body)
-		if err != nil {
-			log.Fatal("Failed to read body from response from maskinporten", "err", err)
-		}
-
-		altinnToken := string(altinnRespBody)
-
-		log.Info("Generated Altinn token.", "token", altinnToken)
+		reportToken(cmd, raw, "Generated Altinn token.", altinnToken)
 	},
 }
 
@@ -215,10 +196,23 @@ func init() {
 	generateCmd.MarkFlagRequired("credentials")
 
 	generateCmd.Flags().String("exchange", "", "Exchange for an Altinn token in `env`: tt02 or prod")
+
+	generateCmd.Flags().Bool("raw", false, "Write only the token to stdout, for use in pipes")
 }
 
 func validateAltinnEnvironment(env string) {
-	if env != "tt02" && env != "prod" && env != "" {
+	if env != "" && checkAltinnEnvironment(env) != nil {
 		log.Fatalf("Environment %q was not recognized", env)
 	}
+}
+
+// reportToken shows the token the user asked for. With raw, only the token and
+// a newline are written to stdout, for pipes and scripts. Otherwise the token
+// is logged at info level, which goes to stderr.
+func reportToken(cmd *cobra.Command, raw bool, message, token string) {
+	if raw {
+		fmt.Fprintln(cmd.OutOrStdout(), token)
+		return
+	}
+	log.Info(message, "token", token)
 }
