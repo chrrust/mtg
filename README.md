@@ -130,10 +130,15 @@ Where things are stored:
   - macOS: `~/Library/Application Support/mtg/index.json`
   - Windows: `%AppData%\mtg\index.json`
 
-Older versions of mtg kept `index.json` next to the executable. If mtg finds
-no `index.json` in your config folder but does find one next to the
-executable, it copies it over once and tells you. After that, the old file
-isn't used, and you can delete it.
+Older versions of mtg kept `index.json` next to the executable. When you
+update in place, the first run of the new version moves that file to your
+config folder and tells you. If the old file can't be deleted, for example
+because the folder is read-only, mtg says so once. It no longer uses that
+file, so you can delete it yourself. An `index.json` next to the executable
+that isn't an mtg credential index is left alone.
+
+After the move, older versions of mtg no longer find your credential sets,
+so update every copy of mtg you use.
 
 ## Get a token
 
