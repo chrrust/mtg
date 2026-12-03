@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -12,10 +11,6 @@ import (
 	"sync"
 	"testing"
 	"testing/iotest"
-
-	"github.com/charmbracelet/log"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 func TestReadToken(t *testing.T) {
@@ -270,40 +265,12 @@ func TestExchangeForAltinnTokenRejectsUnknownEnv(t *testing.T) {
 	}
 }
 
-// resetFlags sets every flag of cmd back to its default, since Cobra keeps
-// flag values between runs of the same command.
-func resetFlags(cmd *cobra.Command) {
-	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		f.Value.Set(f.DefValue)
-		f.Changed = false
-	})
-}
-
 // executeExchange runs 'mtg exchange args...' through Cobra with stdin as its
 // input. It returns what was written to stdout, Cobra's error output, what
 // was logged, and the error from Execute.
 func executeExchange(t *testing.T, stdin string, args ...string) (stdout, stderr, logged string, err error) {
 	t.Helper()
-	var outBuf, errBuf, logBuf bytes.Buffer
-
-	resetFlags(exchangeCmd)
-	exchangeCmd.SilenceUsage = false
-	rootCmd.SetIn(strings.NewReader(stdin))
-	rootCmd.SetOut(&outBuf)
-	rootCmd.SetErr(&errBuf)
-	rootCmd.SetArgs(append([]string{"exchange"}, args...))
-	log.SetOutput(&logBuf)
-	t.Cleanup(func() {
-		rootCmd.SetIn(nil)
-		rootCmd.SetOut(nil)
-		rootCmd.SetErr(nil)
-		rootCmd.SetArgs(nil)
-		log.SetOutput(os.Stderr)
-		resetFlags(exchangeCmd)
-	})
-
-	err = rootCmd.Execute()
-	return outBuf.String(), errBuf.String(), logBuf.String(), err
+	return executeCommand(t, strings.NewReader(stdin), append([]string{"exchange"}, args...)...)
 }
 
 func TestExchangeCommandRawFromStdin(t *testing.T) {

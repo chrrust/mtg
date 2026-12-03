@@ -30,15 +30,15 @@ and a newline are written to stdout, so it can be piped to another command
 or captured in a variable. Errors still go to stderr.
 
 To get a Maskinporten token and exchange it in one step, use
-'mtg generate --exchange'.
+'mtg token --exchange'.
 
 Run with --log-level debug to see the raw response from Altinn.`,
-	Example: `  # Pipe a token from 'mtg generate'
-  mtg generate -c my-client --test -s altinn:serviceowner/instances.read --raw |
+	Example: `  # Pipe a token from 'mtg token'
+  mtg token -c my-client --test -s altinn:serviceowner/instances.read --raw |
     mtg exchange --env tt02 --raw
 
   # Capture both tokens in variables
-  TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)
+  TOKEN=$(mtg token -c my-client --test -s <scope> --raw)
   ALTINN_TOKEN=$(echo "$TOKEN" | mtg exchange --env tt02 --raw)
 
   # Read the token from a file
@@ -93,8 +93,19 @@ var altinnBaseURL = func(env string) string {
 const altinnExchangePath = "/authentication/api/v1/exchange/maskinporten"
 
 // maxErrorBodyLen is the longest response body that is included in the error
-// for a failed exchange. Run with --log-level debug to see longer ones.
+// for a failed request. Run with --log-level debug to see longer ones.
 const maxErrorBodyLen = 512
+
+// responseError returns the error for a response from service with a status
+// other than 200 OK. A short body is included, since it often says what went
+// wrong.
+func responseError(service, status string, body []byte) error {
+	msg := fmt.Sprintf("%v returned %v", service, status)
+	if detail := strings.TrimSpace(string(body)); detail != "" && len(detail) <= maxErrorBodyLen {
+		msg += ": " + detail
+	}
+	return errors.New(msg)
+}
 
 // checkAltinnEnvironment returns an error unless env is tt02 or prod.
 func checkAltinnEnvironment(env string) error {
@@ -130,11 +141,7 @@ func exchangeForAltinnToken(client *http.Client, env, maskinportenToken string) 
 	log.Debug("Altinn token exchange response", "status", resp.Status, "body", string(body))
 
 	if resp.StatusCode != http.StatusOK {
-		msg := fmt.Sprintf("Altinn token exchange returned %v", resp.Status)
-		if detail := strings.TrimSpace(string(body)); detail != "" && len(detail) <= maxErrorBodyLen {
-			msg += ": " + detail
-		}
-		return "", errors.New(msg)
+		return "", responseError("Altinn token exchange", resp.Status, body)
 	}
 	if err != nil {
 		return "", fmt.Errorf("reading the response from Altinn: %w", err)
@@ -175,7 +182,7 @@ func readToken(args []string, in io.Reader, inIsTerminal bool) (string, error) {
 
 	token := strings.TrimSpace(string(data))
 	if token == "" {
-		return "", errors.New("no token on stdin (when piping from 'mtg generate', pass --raw to it)")
+		return "", errors.New("no token on stdin (when piping from 'mtg token', pass --raw to it)")
 	}
 	return token, nil
 }

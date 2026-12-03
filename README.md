@@ -70,11 +70,41 @@ mtg credentials add my-client
 You are prompted for:
 
 - **Client ID**: the Maskinporten client ID (a UUID).
-- **Base64 Encoded JWK**: the client's private RSA key as a JWK,
-  base64-encoded. The JWK must include the `kid` of the key registered on the
+- **JWK**: the client's private RSA key as a JWK, base64-encoded or as JSON
+  on one line. The JWK must include the `kid` of the key registered on the
   Maskinporten client.
 
-To base64-encode a JWK file without line breaks:
+mtg checks the key before it stores it. It must be the JWK of an RSA private
+key, not only the public part, and it must have a `kid`.
+
+To add a credential set without prompts, for example in a script, give the
+client ID with `--client-id` and the JWK file with `--jwk-file`. The file can
+hold the JWK as JSON, so there is no need to base64-encode it. With
+`--jwk-file -`, the JWK is read from stdin, and `--client-id` must be given
+too.
+
+```sh
+mtg credentials add my-client --client-id <client-id> --jwk-file key.json
+
+# Read the JWK from stdin, for example from a password manager
+pass show my-client-jwk |
+  mtg credentials add my-client --client-id <client-id> --jwk-file -
+```
+
+The JWK itself is never taken as a flag value, since flag values end up in
+your shell history and in the process list.
+
+mtg only prompts when stdin is a terminal. If a value is missing and stdin is
+not a terminal, mtg exits with an error instead of waiting for input.
+
+Without prompts, the key is still stored in the operating system's keychain.
+On Linux, that is the Secret Service, so one must be running, such as GNOME
+Keyring. Headless machines, such as most CI runners, usually don't have one,
+so `mtg credentials add` fails there.
+
+The prompt and `--jwk-file` also take the JWK base64-encoded, which is what
+earlier versions of mtg required. To base64-encode a JWK file without line
+breaks:
 
 ```text
 Linux:       base64 -w0 key.json
@@ -108,7 +138,7 @@ isn't used, and you can delete it.
 ## Get a token
 
 ```sh
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read
+mtg token -c my-client --test -s altinn:serviceowner/instances.read
 ```
 
 - `-c`, `--credentials`: the credential set to sign with. Required.
@@ -118,8 +148,8 @@ mtg generate -c my-client --test -s altinn:serviceowner/instances.read
   repeat the flag:
 
 ```sh
-mtg generate -c my-client --prod -s scope:one,scope:two
-mtg generate -c my-client --prod -s scope:one -s scope:two
+mtg token -c my-client --prod -s scope:one,scope:two
+mtg token -c my-client --prod -s scope:one -s scope:two
 ```
 
 By default the token is written to the log on stderr, like this:
@@ -130,23 +160,23 @@ By default the token is written to the log on stderr, like this:
 
 ## Pipes and scripts: `--raw`
 
-With `--raw`, `mtg generate` and `mtg exchange` write only the token and a
+With `--raw`, `mtg token` and `mtg exchange` write only the token and a
 newline to stdout. Errors still go to stderr and mtg exits with a non-zero
 status, so a failure never puts anything on stdout.
 
 ```sh
 # Capture the token in a variable
-TOKEN=$(mtg generate -c my-client --test -s <scope> --raw)
+TOKEN=$(mtg token -c my-client --test -s <scope> --raw)
 
 # Use it with curl
 curl -H "Authorization: Bearer $TOKEN" https://<api>/<path>
 
 # Get a Maskinporten token and exchange it for an Altinn token
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read --raw |
+mtg token -c my-client --test -s altinn:serviceowner/instances.read --raw |
   mtg exchange --env tt02 --raw
 ```
 
-In PowerShell: `$TOKEN = mtg generate -c my-client --test -s <scope> --raw`.
+In PowerShell: `$TOKEN = mtg token -c my-client --test -s <scope> --raw`.
 
 In scripts, check the exit status (or use `set -e` in bash), since `TOKEN` is
 empty when mtg fails.
@@ -158,10 +188,10 @@ tokens from Maskinporten prod. So pair `--test` with `tt02`, and `--prod`
 with `prod`.
 
 To get a Maskinporten token and exchange it in one step, add `--exchange` to
-`mtg generate`:
+`mtg token`:
 
 ```sh
-mtg generate -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
+mtg token -c my-client --test -s altinn:serviceowner/instances.read --exchange tt02
 ```
 
 To exchange a Maskinporten token you already have, use `mtg exchange`. It
@@ -180,7 +210,7 @@ waiting for input.
 
 ## Troubleshooting
 
-Add `--log-level debug` to any command to see more. For `mtg generate`, that
+Add `--log-level debug` to any command to see more. For `mtg token`, that
 is the signed grant and the raw responses from Maskinporten and Altinn. For
 `mtg exchange`, it is the exchange URL and Altinn's raw response.
 
@@ -189,15 +219,19 @@ don't paste it into issues, chats or anywhere public.
 
 When you report a problem, include the output of `mtg --version`.
 
+Errors are written to stderr as `Error: <message>`, and mtg exits with a
+non-zero status. When a flag or argument is wrong, the usage text follows.
+
 Some errors and what they mean:
 
-- `no token on stdin (when piping from 'mtg generate', pass --raw to it)`:
-  without `--raw`, `mtg generate` writes the token to stderr, so nothing
+- `no token on stdin (when piping from 'mtg token', pass --raw to it)`:
+  without `--raw`, `mtg token` writes the token to stderr, so nothing
   reaches the pipe.
 - `no token given: pipe a token in or pass it as an argument`: `mtg exchange`
   had no token argument, and stdin was a terminal (or `/dev/null`).
-- `unknown Altinn environment` or `Environment "..." was not recognized`: use
-  `tt02` or `prod`.
+- `unknown Altinn environment`: use `tt02` or `prod`.
+- `no credential set named ... exists`: run `mtg credentials list` to see
+  the stored names.
 - On Linux, the keychain is the Secret Service (for example GNOME Keyring).
   Storing or reading credentials fails if no Secret Service is running.
 

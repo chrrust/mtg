@@ -2,9 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"github.com/charmbracelet/log"
-	"github.com/chrrust/mtg/secrets"
 
+	"github.com/chrrust/mtg/secrets"
 	"github.com/chrusty/go-tableprinter"
 	"github.com/spf13/cobra"
 )
@@ -17,10 +16,12 @@ var listCmd = &cobra.Command{
 
 Private keys are never printed.`,
 	Example: `  mtg credentials list`,
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cmd.SilenceUsage = true
+
 		credentialSets, err := secrets.List()
 		if err != nil {
-			log.Fatal("Failed to get all the secrets", "err", err)
+			return fmt.Errorf("reading the credential sets: %w", err)
 		}
 
 		tableView := make([]credentialRow, len(credentialSets))
@@ -37,6 +38,7 @@ Private keys are never printed.`,
 		tableprinter.SetSortedHeaders(false)
 		tableprinter.Print(tableView)
 		fmt.Printf("\n\n")
+		return nil
 	},
 }
 
